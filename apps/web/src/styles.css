@@ -266,9 +266,11 @@ input, select {
 .hex.fog polygon { fill: url(#fog-grad); }
 .fleet-path { fill: rgba(20, 20, 30, 0.35); }
 .badge rect { fill: #fffaf0; stroke: #6b5332; stroke-width: 1.5; }
-.badge text { font-size: 12px; font-weight: 700; fill: #3a2a15; }
-.sea-item circle { fill: #fffaf0; stroke: #2f6aa6; stroke-width: 2; }
-.sea-item text { font-size: 13px; }
+.badge text { font-size: 18px; font-weight: 800; fill: #3a2a15; }
+.sea-item circle { fill: #fffaf0; stroke: #1f4f80; stroke-width: 2.5; }
+.sea-item.vp circle { fill: #fff3c4; stroke: #b07d00; }
+.sea-item text { font-size: 18px; font-weight: 700; fill: #1f3550; }
+.sea-item .sea-item-tag { font-size: 12px; }
 .marker circle { fill: rgba(255, 250, 240, 0.9); stroke: #6b5332; stroke-width: 1.5; }
 .marker text { font-size: 11px; }
 .fortress .lairs { font-size: 11px; font-weight: 800; fill: #fff; }

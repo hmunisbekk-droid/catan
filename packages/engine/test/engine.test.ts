@@ -796,6 +796,31 @@ describe('Scenarios (4.15–4.21)', () => {
     expect(s.phase).toBe('ended');
   });
 
+  it("Weavers' Villages: the pirate needs a relation and can steal cloth", () => {
+    let s = finishSetup(newGame(13, 'weavers', 3), seeded(13));
+    const pid = s.turn.active;
+    const victim = s.players.find((p) => p.id !== pid)!.id;
+    const geo = geometryFor(s);
+    s.phase = 'main';
+    s.turn.number = 5;
+    P(s, pid).devCards = [{ type: 'knight', boughtOnTurn: 1 }];
+    const sea = s.board.hexes.find((h) => h.terrain === 'sea' && h.id !== s.board.pirateHex && geo.hexEdges[h.id].some((e) => geo.edges[e].hexes.length === 2))!;
+    const edge = geo.hexEdges[sea.id].find((e) => geo.edges[e].hexes.length === 2)!;
+    s.ships[edge] = { owner: victim, builtOnTurn: 1 };
+    P(s, victim).cloth = 3;
+    // Without a village relation the pirate may not move.
+    s = applyAction(s, pid, { type: 'playDevCard', card: 'knight' }, seeded(1));
+    expect(legalMoves(s, pid).pirate).toEqual([]);
+    expectError(() => applyAction(s, pid, { type: 'moveRobber', hex: sea.id }, seeded(1)), 'ILLEGAL_POSITION');
+    // With one, it may, and the thief can take cloth instead of a card.
+    Object.values(s.scenario.villages)[0].relations.push(pid);
+    s = applyAction(s, pid, { type: 'moveRobber', hex: sea.id }, seeded(1));
+    expect(s.phase).toBe('steal');
+    s = applyAction(s, pid, { type: 'steal', target: victim, take: 'cloth' }, seeded(1));
+    expect(P(s, victim).cloth).toBe(2);
+    expect(P(s, pid).cloth).toBe(1);
+  });
+
   it('Corsair Strongholds: pre-placed pieces, no robber, fleet attacks, Knights arm ships', () => {
     let s = newGame(9, 'corsairs', 3);
     expect(Object.keys(s.buildings).length).toBe(3);

@@ -111,7 +111,7 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
             return (
               <span key={id} className="row gap">
                 <button className="primary" disabled={!p.handCount} onClick={() => act({ type: 'steal', target: id, take: 'resource' })}>
-                  {p.name} ({p.handCount} cards)
+                  {p.name} ({p.handCount} {p.handCount === 1 ? 'card' : 'cards'})
                 </button>
                 {cloth && (
                   <button onClick={() => act({ type: 'steal', target: id, take: 'cloth' })}>

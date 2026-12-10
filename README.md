@@ -35,6 +35,18 @@ npm -w apps/server run bots -- new:seas 3    # 3 bots play High Seas; open the p
 npm -w apps/server run bots -- new:fog 4     # any mode id: base seas isles fog sands tribe weavers corsairs wonders uncharted
 ```
 
+### Try a scenario's special actions (test-only fixture)
+
+`scripts/fixture.ts` writes a game already set up for one scenario's special actions (a
+harbor one ship away, a route to a village, ships at your stronghold, two cities for a
+wonder…), with you to move. Stop the server first, since it overwrites `data/state.json`:
+
+```bash
+npm -w apps/server run fixture -- weavers YourNickname   # tribe, weavers, fog, corsairs, wonders
+```
+
+Then start the server again and open the printed room link.
+
 ## Layout
 
 | Path | What |

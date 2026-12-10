@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts --port 3001",
     "start": "tsx src/index.ts",
-    "bots": "tsx scripts/test-bots.ts"
+    "bots": "tsx scripts/test-bots.ts",
+    "fixture": "tsx scripts/fixture.ts"
   },
   "dependencies": {
     "@hex/engine": "*",

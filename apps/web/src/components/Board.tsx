@@ -180,7 +180,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       .map(hexLabel);
     if (land.length === 1) return `Coast of ${hexLabel(land[0])}${near.length ? `, toward ${near.join(' and ')}` : ''}`;
     if (near.length) return `Sea path next to ${near.join(' and ')}`;
-    return `Sea path near ${cornerLabel(geo.edges[id].corners[0]).replace('Corner between ', '')}`;
+    return 'Open sea path';
   };
 
   const a11yClick = (fn: () => void) => ({
@@ -206,6 +206,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     layers.push(
       <g
         key={`h${h.id}`}
+        data-id={h.id}
         className={`hex ${h.terrain} ${clickable ? 'target' : ''} ${lit ? 'lit' : ''}`}
         aria-label={hexLabel(h)}
         {...(clickable && onHex ? a11yClick(() => onHex(h.id)) : {})}
@@ -268,8 +269,8 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       const c = hexCenter(h.q, h.r);
       layers.push(
         <g key={`v${hex}`} className="badge" aria-label={`Village with ${v.cloth} cloth, trading with ${v.relations.length} player(s)`}>
-          <rect x={(c.x + 0.25) * S} y={(c.y - 0.75) * S} width={34} height={20} rx={10} />
-          <text x={(c.x + 0.25) * S + 17} y={(c.y - 0.75) * S + 10} textAnchor="middle" dominantBaseline="central">🧵{v.cloth}</text>
+          <rect x={(c.x - 0.45) * S} y={(c.y - 0.82) * S} width={0.9 * S} height={26} rx={13} />
+          <text x={c.x * S} y={(c.y - 0.82) * S + 13} textAnchor="middle" dominantBaseline="central">🧵 {v.cloth}</text>
           {v.relations.map((pid, i) => (
             <circle key={pid} cx={(c.x - 0.45 + i * 0.2) * S} cy={(c.y + 0.62) * S} r={6} fill={playerColorOf(game, pid).fill} stroke="#222" />
           ))}
@@ -279,11 +280,13 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     for (const [eid, item] of Object.entries(sc.seaItems)) {
       const e = geo.edges[eid];
       const label = item.kind === 'vp' ? 'VP token' : item.kind === 'dev' ? 'Development card' : `Harbor ${item.harbor === 'any' ? '3:1' : `2:1 ${item.harbor}`}`;
-      const icon = item.kind === 'vp' ? '⭐' : item.kind === 'dev' ? '🂠' : '⚓';
+      const icon = item.kind === 'vp' ? '⭐' : item.kind === 'dev' ? '📜' : item.harbor === 'any' ? '3:1' : RES_ICON[item.harbor];
       layers.push(
-        <g key={`i${eid}`} className="sea-item" aria-label={`Floating ${label}`}>
-          <circle cx={e.x * S} cy={e.y * S} r={12} />
-          <text x={e.x * S} y={e.y * S} textAnchor="middle" dominantBaseline="central">{icon}</text>
+        <g key={`i${eid}`} className={`sea-item ${item.kind}`} aria-label={`Floating ${label}`}>
+          <title>{label}</title>
+          <circle cx={e.x * S} cy={e.y * S} r={17} />
+          <text x={e.x * S} y={e.y * S + 1} textAnchor="middle" dominantBaseline="central">{icon}</text>
+          {item.kind === 'harbor' && <text x={e.x * S + 12} y={e.y * S - 12} className="sea-item-tag" textAnchor="middle" dominantBaseline="central">⚓</text>}
         </g>,
       );
     }
@@ -395,7 +398,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
   for (const eid of hl.edges) {
     const [a, b] = geo.edges[eid].corners.map((c) => geo.corners[c]);
     layers.push(
-      <g key={`te${eid}`} className="edge-target" aria-label={edgeLabel(eid)} {...(onEdge ? a11yClick(() => onEdge(eid)) : {})}>
+      <g key={`te${eid}`} data-id={eid} className="edge-target" aria-label={edgeLabel(eid)} {...(onEdge ? a11yClick(() => onEdge(eid)) : {})}>
         <line x1={a.x * S} y1={a.y * S} x2={b.x * S} y2={b.y * S} className="hit" />
         <line x1={(a.x * 0.8 + b.x * 0.2) * S} y1={(a.y * 0.8 + b.y * 0.2) * S} x2={(a.x * 0.2 + b.x * 0.8) * S} y2={(a.y * 0.2 + b.y * 0.8) * S} className="glow" />
       </g>,

@@ -147,6 +147,8 @@ export function HandBar({
         {build.map((b) => (
           <button
             key={b.tool}
+            aria-label={`Build ${b.label.toLowerCase()}`}
+            aria-pressed={tool === b.tool}
             className={`build-btn ${tool === b.tool ? 'selected' : ''}`}
             disabled={!main || !b.ok || !afford(hand, b.cost)}
             onClick={() => setTool(tool === b.tool ? null : b.tool)}
@@ -155,7 +157,7 @@ export function HandBar({
             <Cost cost={b.cost} />
           </button>
         ))}
-        <button className="build-btn" disabled={!main || !g.devDeckCount || !afford(hand, COST_LIST.devCard)} onClick={() => act({ type: 'buyDevCard' })}>
+        <button className="build-btn" aria-label={`Buy development card, ${g.devDeckCount} left`} disabled={!main || !g.devDeckCount || !afford(hand, COST_LIST.devCard)} onClick={() => act({ type: 'buyDevCard' })}>
           <span>Dev card ({g.devDeckCount})</span>
           <Cost cost={COST_LIST.devCard} />
         </button>
@@ -171,7 +173,7 @@ export function HandBar({
         )}
       </div>
 
-      {(me.heldHarbors.length > 0 || Object.keys(sc.wonders).length > 0 || sc.corsair) && (
+      {g.phase !== 'setup' && (me.heldHarbors.length > 0 || Object.keys(sc.wonders).length > 0 || sc.corsair) && (
         <div className="build scenario-actions" aria-label="Scenario actions">
           {me.heldHarbors.length > 0 && (
             <button className={`build-btn ${tool === 'harbor' ? 'selected' : ''}`} disabled={!main || !legal?.harborSpots.length} onClick={() => setTool(tool === 'harbor' ? null : 'harbor')}>
