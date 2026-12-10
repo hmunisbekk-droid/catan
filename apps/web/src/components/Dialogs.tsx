@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { RESOURCES, type GameView, type Hand, type Resource } from '@hex/engine';
 import { useStore } from '../store';
-import { RES_ICON, RES_LABEL } from '../ui';
+import { RES_LABEL } from '../ui';
+import { ResIcon } from '../art';
 
 export function ResourcePicker({
   value,
@@ -25,7 +26,7 @@ export function ResourcePicker({
         return (
           <div key={r} className="pick">
             <span className="ricon" aria-hidden>
-              {RES_ICON[r]}
+              <ResIcon r={r} size={30} />
             </span>
             <span className="small">{RES_LABEL[r]}</span>
             <div className="stepper">
@@ -132,11 +133,11 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
         <div className="row gap wrap">
           {RESOURCES.map((r) => (
             <button key={r} disabled={yop.length >= 2 || g.bank[r] <= yop.filter((x) => x === r).length} onClick={() => setYop([...yop, r])}>
-              {RES_ICON[r]} {RES_LABEL[r]}
+              <ResIcon r={r} /> {RES_LABEL[r]}
             </button>
           ))}
         </div>
-        <p>Chosen: {yop.map((r) => RES_ICON[r]).join(' ') || '—'}</p>
+        <p>Chosen: {yop.length ? yop.map((r, i) => <ResIcon key={i} r={r} />) : '—'}</p>
         <div className="row gap">
           <button
             className="primary"
@@ -168,7 +169,7 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
                 setDev(null);
               }}
             >
-              {RES_ICON[r]} {RES_LABEL[r]}
+              <ResIcon r={r} /> {RES_LABEL[r]}
             </button>
           ))}
         </div>

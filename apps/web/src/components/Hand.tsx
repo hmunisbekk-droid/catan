@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DEV_NAMES, RESOURCES, WONDERS, WONDER_LEVELS, type DevCard, type GameView, type Hand, type WonderId } from '@hex/engine';
 import { useStore } from '../store';
 import { COST_LIST, RES_COLOR, RES_ICON, RES_LABEL } from '../ui';
+import { ResIcon } from '../art';
 
 export type Tool = 'road' | 'ship' | 'settlement' | 'city' | 'moveShip' | 'harbor' | null;
 
@@ -10,7 +11,7 @@ const afford = (h: Hand, cost: Partial<Hand>) => RESOURCES.every((r) => h[r] >= 
 function Cost({ cost }: { cost: Partial<Hand> }) {
   return (
     <span className="cost">
-      {RESOURCES.flatMap((r) => Array.from({ length: cost[r] ?? 0 }, (_, i) => <span key={r + i} title={RES_LABEL[r]}>{RES_ICON[r]}</span>))}
+      {RESOURCES.flatMap((r) => Array.from({ length: cost[r] ?? 0 }, (_, i) => <ResIcon key={r + i} r={r} size={16} title={RES_LABEL[r]} />))}
     </span>
   );
 }
@@ -27,9 +28,19 @@ const DIE_PIPS: Record<number, number[][]> = {
 function Die({ n, rolling }: { n: number; rolling: boolean }) {
   return (
     <svg viewBox="0 0 30 30" className={`die ${rolling ? 'rolling' : ''}`} aria-label={`Die showing ${n}`}>
-      <rect x="1" y="1" width="28" height="28" rx="6" fill="#fffaf0" stroke="#5b4a2a" strokeWidth="1.5" />
+      <defs>
+        <radialGradient id="die-face" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stopColor="#fffdf7" />
+          <stop offset="100%" stopColor="#e6dcc4" />
+        </radialGradient>
+      </defs>
+      <rect x="1.5" y="2.5" width="27" height="27" rx="6" fill="#b9a982" />
+      <rect x="1" y="1" width="27" height="27" rx="6" fill="url(#die-face)" stroke="#8a7650" strokeWidth="1" />
       {DIE_PIPS[n].map(([r, c], i) => (
-        <circle key={i} cx={7 + c * 8} cy={7 + r * 8} r="2.6" fill="#2b2b2b" />
+        <g key={i}>
+          <circle cx={6.5 + c * 8} cy={6.5 + r * 8} r="2.6" fill="#2a2018" />
+          <circle cx={6 + c * 8} cy={6 + r * 8} r="0.8" fill="rgba(255,255,255,0.35)" />
+        </g>
       ))}
     </svg>
   );
@@ -116,8 +127,10 @@ export function HandBar({
     <footer className="handbar">
       <div className="hand" aria-label="Your resources">
         {RESOURCES.map((r) => (
-          <div key={r} className={`rcard ${hand[r] ? '' : 'zero'}`} style={{ background: RES_COLOR[r] }} title={RES_LABEL[r]}>
-            <span className="ricon">{RES_ICON[r]}</span>
+          <div key={r} className={`rcard ${hand[r] ? '' : 'zero'}`} title={RES_LABEL[r]}>
+            <span className="rcard-art" style={{ background: `radial-gradient(circle at 50% 35%, #fffaf0 0%, ${RES_COLOR[r]} 140%)` }}>
+              <ResIcon r={r} size={34} />
+            </span>
             <span className="rcount">{hand[r]}</span>
             <span className="rname">{RES_LABEL[r]}</span>
             {gain?.[r] ? <span className={`gain ${reduceMotion ? '' : 'float'}`}>+{gain[r]}</span> : null}

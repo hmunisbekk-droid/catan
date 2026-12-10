@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { RESOURCES, type GameView, type Hand, type Resource, type TradeOffer } from '@hex/engine';
 import { useStore } from '../store';
-import { RES_ICON, RES_LABEL } from '../ui';
+import { RES_LABEL } from '../ui';
+import { ResIcon } from '../art';
 import { ResourcePicker } from './Dialogs';
 
-const fmt = (h: Partial<Hand>) =>
-  RESOURCES.filter((r) => (h[r] ?? 0) > 0)
-    .map((r) => `${h[r]}${RES_ICON[r]}`)
-    .join(' ') || '—';
+const fmt = (h: Partial<Hand>) => {
+  const rs = RESOURCES.filter((r) => (h[r] ?? 0) > 0);
+  if (!rs.length) return '—';
+  return (
+    <span className="res-list">
+      {rs.map((r) => (
+        <span key={r}>
+          {h[r]}
+          <ResIcon r={r} title={RES_LABEL[r]} />
+        </span>
+      ))}
+    </span>
+  );
+};
 const sum = (h: Partial<Hand>) => RESOURCES.reduce((t, r) => t + (h[r] ?? 0), 0);
 const has = (h: Hand, need: Partial<Hand>) => RESOURCES.every((r) => h[r] >= (need[r] ?? 0));
 
@@ -71,7 +82,7 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
               const rate = g.legal!.rates[r];
               return (
                 <button key={r} className={bankGive === r ? 'selected' : ''} disabled={hand[r] < rate || tradeClosed} onClick={() => setBankGive(r)}>
-                  {rate}× {RES_ICON[r]} <small>{rate}:1</small>
+                  {rate}× <ResIcon r={r} /> <small>{rate}:1</small>
                 </button>
               );
             })}
@@ -89,7 +100,7 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
                     disabled={!g.bank[r] || hand[bankGive] < g.legal!.rates[bankGive]}
                     onClick={() => act({ type: 'bankTrade', give: bankGive, receive: r })}
                   >
-                    {RES_ICON[r]} {RES_LABEL[r]}
+                    <ResIcon r={r} /> {RES_LABEL[r]}
                   </button>
                 ))}
               </div>

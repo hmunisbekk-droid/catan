@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { hexCenter, type Geometry, type Harbor, type Hex, type GameView, type ScenarioState } from '@hex/engine';
-import { PIPS, PLAYER_COLOR, RES_ICON, TERRAIN } from '../ui';
+import { PIPS, PLAYER_COLOR, TERRAIN } from '../ui';
+import { BoardDefs, City, PirateShip, ResGlyph, Road, RobberFigure, Settlement, Ship, hasTerrainArt } from '../art';
 
 const S = 60; // pixels per unit hex radius
 
@@ -38,6 +39,13 @@ function hexPoints(q: number, r: number) {
   return pts.join(' ');
 }
 
+/** Mirror about half the tiles so neighbouring tiles of one terrain don't look identical. */
+function flipped(id: string) {
+  let n = 0;
+  for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  return n % 2 === 1;
+}
+
 function hexLabel(h: Hex) {
   const t = TERRAIN[h.terrain].label;
   return h.number ? `${t} ${h.number}` : t;
@@ -54,12 +62,15 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
 
   const bounds = useMemo(() => {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const h of hexes) {
+    // Fit the land plus a strip of sea (for harbors and ships), not the whole ocean.
+    const landHexes = hexes.filter((h) => h.terrain !== 'sea');
+    const pad = landHexes.length ? 1.6 : 1;
+    for (const h of landHexes.length ? landHexes : hexes) {
       const c = hexCenter(h.q, h.r);
-      minX = Math.min(minX, c.x - 1);
-      maxX = Math.max(maxX, c.x + 1);
-      minY = Math.min(minY, c.y - 1.1);
-      maxY = Math.max(maxY, c.y + 1.1);
+      minX = Math.min(minX, c.x - pad);
+      maxX = Math.max(maxX, c.x + pad);
+      minY = Math.min(minY, c.y - pad);
+      maxY = Math.max(maxY, c.y + pad);
     }
     return { x: minX * S, y: minY * S, w: (maxX - minX) * S, h: (maxY - minY) * S };
   }, [hexes]);
@@ -197,12 +208,26 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
 
   const layers: ReactNode[] = [];
 
+  // Coastline: shallow water and a sandy beach under every land hex.
+  const land = hexes.filter((h) => h.terrain !== 'sea');
+  for (const h of land) {
+    const c = hexCenter(h.q, h.r);
+    layers.push(<circle key={`sh${h.id}`} cx={c.x * S} cy={c.y * S} r={S * 1.25} fill="url(#shallows)" />);
+  }
+  for (const h of land) {
+    const c = hexCenter(h.q, h.r);
+    layers.push(
+      <path key={`be${h.id}`} d={`M0,-60 L51.96,-30 L51.96,30 L0,60 L-51.96,30 L-51.96,-30 Z`} transform={`translate(${c.x * S},${c.y * S}) scale(1.13)`} fill="#e8d6a2" stroke="#f6efd8" strokeWidth={3} />,
+    );
+  }
+
   // Hexes
   for (const h of hexes) {
     const c = hexCenter(h.q, h.r);
     const t = TERRAIN[h.terrain];
     const lit = roll !== null && h.number === roll && game?.phase !== 'setup';
     const clickable = hl.hexes.has(h.id);
+    const sea = h.terrain === 'sea';
     layers.push(
       <g
         key={`h${h.id}`}
@@ -211,19 +236,24 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
         aria-label={hexLabel(h)}
         {...(clickable && onHex ? a11yClick(() => onHex(h.id)) : {})}
       >
-        <polygon points={hexPoints(h.q, h.r)} fill={h.terrain === 'gold' ? 'url(#gold-grad)' : t.fill} stroke={h.terrain === 'sea' ? '#2f6aa6' : '#f5ecd6'} strokeWidth={h.terrain === 'sea' ? 1 : 3} />
-        {h.terrain === 'sea' && <SeaWaves x={c.x * S} y={c.y * S} />}
-        {t.icon && (
-          <text x={c.x * S} y={(c.y - 0.45) * S} className="hex-icon" textAnchor="middle" dominantBaseline="central">
-            {t.icon}
-          </text>
+        {!sea && hasTerrainArt(h.terrain) && (
+          <g transform={`translate(${c.x * S},${c.y * S})`} clipPath="url(#hexclip)">
+            <use href={`#t-${h.terrain}`} transform={flipped(h.id) ? 'scale(-1,1)' : undefined} />
+          </g>
         )}
-        {h.number && <NumberToken x={c.x * S} y={(c.y + 0.12) * S} n={h.number} />}
+        <polygon
+          points={hexPoints(h.q, h.r)}
+          fill={sea ? 'transparent' : hasTerrainArt(h.terrain) ? 'none' : t.fill}
+          stroke={sea ? 'none' : 'rgba(70,45,20,0.45)'}
+          strokeWidth={1.5}
+        />
+        {lit && <polygon points={hexPoints(h.q, h.r)} className="lit-glow" />}
+        {h.number && <NumberToken x={c.x * S} y={(c.y + 0.08) * S} n={h.number} />}
       </g>,
     );
   }
 
-  // Harbors
+  // Harbors: two wooden piers to a plaque out at sea.
   for (const hb of harbors) {
     const e = geo.edges[hb.edge];
     const sea = e.hexes.map((id) => geo.hexes[id]).find((h) => h.terrain === 'sea');
@@ -231,24 +261,28 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     const px = (e.x + (sc.x - e.x) * 0.55) * S;
     const py = (e.y + (sc.y - e.y) * 0.55) * S;
     const [a, b] = e.corners.map((cid) => geo.corners[cid]);
+    const pier = (cx: number, cy: number) => {
+      const x1 = cx * S + (px - cx * S) * 0.12, y1 = cy * S + (py - cy * S) * 0.12;
+      const x2 = cx * S + (px - cx * S) * 0.7, y2 = cy * S + (py - cy * S) * 0.7;
+      return (
+        <g>
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#4a2f16" strokeWidth={6} strokeLinecap="round" />
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#a37a4a" strokeWidth={3.5} strokeLinecap="round" strokeDasharray="3 1.2" />
+        </g>
+      );
+    };
     layers.push(
       <g key={`p${hb.edge}`} className="harbor" aria-label={`Harbor ${hb.type === 'any' ? '3:1' : `2:1 ${hb.type}`}`}>
-        <line x1={a.x * S} y1={a.y * S} x2={px} y2={py} />
-        <line x1={b.x * S} y1={b.y * S} x2={px} y2={py} />
-        <circle cx={px} cy={py} r={17} />
-        <text x={px} y={py - 3} textAnchor="middle" dominantBaseline="central" className="harbor-rate">
+        {pier(a.x, a.y)}
+        {pier(b.x, b.y)}
+        <g filter="url(#soft-shadow)">
+          <circle cx={px} cy={py} r={17} fill="url(#wood)" stroke="#3a2412" strokeWidth={1.5} />
+          <circle cx={px} cy={py} r={13.5} fill="#f6ecd2" stroke="#8a6a3e" strokeWidth={1} />
+        </g>
+        <text x={px} y={py + (hb.type === 'any' ? 0 : 6.5)} textAnchor="middle" dominantBaseline="central" className="harbor-rate">
           {hb.type === 'any' ? '3:1' : '2:1'}
         </text>
-        {hb.type !== 'any' && (
-          <text x={px} y={py + 9} textAnchor="middle" dominantBaseline="central" className="harbor-res">
-            {RES_ICON[hb.type]}
-          </text>
-        )}
-        {hb.type === 'any' && (
-          <text x={px} y={py + 9} textAnchor="middle" dominantBaseline="central" className="harbor-res">
-            ?
-          </text>
-        )}
+        {hb.type !== 'any' && <ResGlyph r={hb.type} x={px} y={py - 4.5} size={13} />}
       </g>,
     );
   }
@@ -280,12 +314,13 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     for (const [eid, item] of Object.entries(sc.seaItems)) {
       const e = geo.edges[eid];
       const label = item.kind === 'vp' ? 'VP token' : item.kind === 'dev' ? 'Development card' : `Harbor ${item.harbor === 'any' ? '3:1' : `2:1 ${item.harbor}`}`;
-      const icon = item.kind === 'vp' ? '⭐' : item.kind === 'dev' ? '📜' : item.harbor === 'any' ? '3:1' : RES_ICON[item.harbor];
+      const icon = item.kind === 'vp' ? '⭐' : item.kind === 'dev' ? '📜' : item.harbor === 'any' ? '3:1' : '';
       layers.push(
         <g key={`i${eid}`} className={`sea-item ${item.kind}`} aria-label={`Floating ${label}`}>
           <title>{label}</title>
-          <circle cx={e.x * S} cy={e.y * S} r={17} />
-          <text x={e.x * S} y={e.y * S + 1} textAnchor="middle" dominantBaseline="central">{icon}</text>
+          <circle cx={e.x * S} cy={e.y * S} r={17} filter="url(#soft-shadow)" />
+          {icon && <text x={e.x * S} y={e.y * S + 1} textAnchor="middle" dominantBaseline="central">{icon}</text>}
+          {item.kind === 'harbor' && item.harbor !== 'any' && <ResGlyph r={item.harbor} x={e.x * S} y={e.y * S} size={22} />}
           {item.kind === 'harbor' && <text x={e.x * S + 12} y={e.y * S - 12} className="sea-item-tag" textAnchor="middle" dominantBaseline="central">⚓</text>}
         </g>,
       );
@@ -322,12 +357,12 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     if (game.board.robberHex) {
       const h = geo.hexes[game.board.robberHex];
       const c = hexCenter(h.q, h.r);
-      layers.push(<Robber key="robber" x={(c.x + 0.42) * S} y={(c.y + 0.1) * S} />);
+      layers.push(<RobberFigure key="robber" x={(c.x + 0.42) * S} y={(c.y + 0.1) * S} />);
     }
     if (game.board.pirateHex && geo.hexes[game.board.pirateHex]) {
       const h = geo.hexes[game.board.pirateHex];
       const c = hexCenter(h.q, h.r);
-      layers.push(<Pirate key="pirate" x={c.x * S} y={c.y * S} />);
+      layers.push(<PirateShip key="pirate" x={c.x * S} y={c.y * S} />);
     }
     // Roads
     for (const [eid, owner] of Object.entries(game.roads)) {
@@ -337,8 +372,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       const ex = a.x + (b.x - a.x) * 0.85, ey = a.y + (b.y - a.y) * 0.85;
       layers.push(
         <g key={`r${eid}`} className="road">
-          <line x1={sx * S} y1={sy * S} x2={ex * S} y2={ey * S} stroke={pc.stroke} strokeWidth={12} strokeLinecap="round" />
-          <line x1={sx * S} y1={sy * S} x2={ex * S} y2={ey * S} stroke={pc.fill} strokeWidth={8} strokeLinecap="round" />
+          <Road x1={sx * S} y1={sy * S} x2={ex * S} y2={ey * S} color={pc.fill} stroke={pc.stroke} />
         </g>,
       );
     }
@@ -358,10 +392,8 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
           aria-label={sh.warship ? 'Warship' : 'Ship'}
           {...(pick && onShip ? a11yClick(() => onShip(eid)) : {})}
         >
-          <path d="M-18,2 L18,2 L12,10 L-12,10 Z" fill={pc.fill} stroke={pc.stroke} strokeWidth={2} />
-          {sh.warship && <path d="M-12,10 L-8,14 L8,14 L12,10" fill="#222" stroke={pc.stroke} strokeWidth={1.5} />}
-          <path d="M-2,0 L-2,-18 L12,-2 Z" fill="#fffaf0" stroke={pc.stroke} strokeWidth={1.5} />
-          <line x1={-2} y1={2} x2={-2} y2={-18} stroke={pc.stroke} strokeWidth={2} />
+          {(pick || sel) && <ellipse cx={0} cy={4} rx={26} ry={14} className="ship-ring" />}
+          <Ship color={pc.fill} stroke={pc.stroke} warship={sh.warship} />
         </g>,
       );
     }
@@ -378,16 +410,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
           aria-label={`${b.type} — ${cornerLabel(cid)}`}
           {...(target && onCorner ? a11yClick(() => onCorner(cid)) : {})}
         >
-          {b.type === 'settlement' ? (
-            <path d={`M${x - 11},${y + 9} L${x - 11},${y - 3} L${x},${y - 13} L${x + 11},${y - 3} L${x + 11},${y + 9} Z`} fill={pc.fill} stroke={pc.stroke} strokeWidth={2.5} />
-          ) : (
-            <path
-              d={`M${x - 16},${y + 11} L${x - 16},${y - 4} L${x - 8},${y - 12} L${x},${y - 4} L${x},${y - 1} L${x + 16},${y - 1} L${x + 16},${y + 11} Z`}
-              fill={pc.fill}
-              stroke={pc.stroke}
-              strokeWidth={2.5}
-            />
-          )}
+          {b.type === 'settlement' ? <Settlement x={x} y={y} color={pc.fill} stroke={pc.stroke} /> : <City x={x} y={y} color={pc.fill} stroke={pc.stroke} />}
           {target && <circle cx={x} cy={y} r={20} className="pulse" />}
         </g>,
       );
@@ -421,18 +444,12 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
   return (
     <div className="board-wrap">
       <svg ref={svgRef} viewBox={vb} className="board" preserveAspectRatio="xMidYMid meet" {...pointerHandlers}>
-        <defs>
-          <radialGradient id="gold-grad" cx="50%" cy="40%" r="65%">
-            <stop offset="0%" stopColor="#fff6b0" />
-            <stop offset="45%" stopColor="#f2c230" />
-            <stop offset="100%" stopColor="#b07d00" />
-          </radialGradient>
-          <radialGradient id="fog-grad" cx="50%" cy="50%" r="70%">
-            <stop offset="0%" stopColor="#eef2f5" />
-            <stop offset="100%" stopColor="#9eabb7" />
-          </radialGradient>
-        </defs>
-        <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>{layers}</g>
+        <BoardDefs />
+        <rect x={r.x - r.w * 2} y={r.y - r.h * 2} width={r.w * 5} height={r.h * 5} fill="url(#ocean)" />
+        <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+          <rect x={r.x - r.w * 2} y={r.y - r.h * 2} width={r.w * 5} height={r.h * 5} fill="url(#waves)" />
+          {layers}
+        </g>
       </svg>
       {interactive && (
         <div className="zoom-controls">
@@ -461,47 +478,14 @@ function NumberToken({ x, y, n }: { x: number; y: number; n: number }) {
   const pips = PIPS[n] ?? 0;
   return (
     <g className="token">
-      <circle cx={x} cy={y} r={19} fill="#f8f1e0" stroke="#7a6a48" strokeWidth={1.5} />
-      <text x={x} y={y - 3} textAnchor="middle" dominantBaseline="central" className={`token-num ${red ? 'red' : ''}`}>
+      <circle cx={x} cy={y} r={18} fill="url(#token)" stroke="#8a7650" strokeWidth={1.2} filter="url(#soft-shadow)" />
+      <circle cx={x} cy={y} r={15} fill="none" stroke="rgba(138,118,80,0.35)" strokeWidth={0.8} />
+      <text x={x} y={y - 2.5} textAnchor="middle" dominantBaseline="central" className={`token-num ${red ? 'red' : ''}`}>
         {n}
       </text>
       {Array.from({ length: pips }, (_, i) => (
-        <circle key={i} cx={x + (i - (pips - 1) / 2) * 4.5} cy={y + 11} r={1.6} fill={red ? '#c0262d' : '#333'} />
+        <circle key={i} cx={x + (i - (pips - 1) / 2) * 4.2} cy={y + 10.5} r={1.5} fill={red ? '#b3241f' : '#3a2f20'} />
       ))}
-    </g>
-  );
-}
-
-function SeaWaves({ x, y }: { x: number; y: number }) {
-  return (
-    <path
-      d={`M${x - 18},${y - 6} q6,-5 12,0 t12,0 t12,0 M${x - 12},${y + 10} q6,-5 12,0 t12,0`}
-      fill="none"
-      stroke="rgba(255,255,255,0.25)"
-      strokeWidth={2}
-    />
-  );
-}
-
-function Robber({ x, y }: { x: number; y: number }) {
-  return (
-    <g className="robber" aria-label="Robber">
-      <ellipse cx={x} cy={y + 14} rx={11} ry={4} fill="rgba(0,0,0,0.3)" />
-      <path d={`M${x - 9},${y + 14} Q${x - 10},${y - 2} ${x},${y - 4} Q${x + 10},${y - 2} ${x + 9},${y + 14} Z`} fill="#2b2b2e" stroke="#111" />
-      <circle cx={x} cy={y - 10} r={7} fill="#2b2b2e" stroke="#111" />
-    </g>
-  );
-}
-
-function Pirate({ x, y }: { x: number; y: number }) {
-  return (
-    <g className="pirate" aria-label="Pirate">
-      <path d={`M${x - 24},${y + 4} L${x + 24},${y + 4} L${x + 16},${y + 16} L${x - 16},${y + 16} Z`} fill="#1d1d20" stroke="#000" />
-      <line x1={x} y1={y + 4} x2={x} y2={y - 26} stroke="#000" strokeWidth={2.5} />
-      <path d={`M${x},${y - 24} L${x + 18},${y - 18} L${x},${y - 10} Z`} fill="#111" />
-      <text x={x + 7} y={y - 17} fontSize={8} textAnchor="middle" dominantBaseline="central" fill="#fff">
-        ☠
-      </text>
     </g>
   );
 }
