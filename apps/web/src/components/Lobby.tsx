@@ -55,18 +55,30 @@ export function Lobby({ me, onExit }: { me: string; onExit: () => void }) {
             <li key={s.id} className="seat">
               <span className="swatch" style={{ background: PLAYER_COLOR[s.color].fill, borderColor: PLAYER_COLOR[s.color].stroke }} />
               <b>{s.name}</b>
+              {s.bot && <span className="tag">🤖 bot</span>}
               {s.id === room.hostId && <span className="tag">host</span>}
               {!s.connected && <span className="tag warn">offline</span>}
               <span className={`tag ${s.ready ? 'ok' : ''}`}>{s.ready ? 'Ready' : 'Not ready'}</span>
               {isHost && s.id !== me && (
-                <button className="link" onClick={() => emit('room:kick', { playerId: s.id })}>
-                  kick
+                <button className="link" aria-label={`${s.bot ? 'Remove' : 'Kick'} ${s.name}`} onClick={() => emit('room:kick', { playerId: s.id })}>
+                  {s.bot ? 'remove' : 'kick'}
                 </button>
               )}
             </li>
           ))}
           {room.seats.length < 3 && <li className="muted">Waiting for at least {3 - room.seats.length} more player(s)…</li>}
         </ul>
+        {isHost && room.seats.length < 4 && (
+          <div className="row gap wrap" style={{ marginBottom: 12 }}>
+            <button onClick={() => emit('room:addBot')}>🤖 Add bot</button>
+            {room.seats.length < 3 && (
+              <button onClick={() => Array.from({ length: 3 - room.seats.length }, () => emit('room:addBot'))}>
+                Fill with bots ({3 - room.seats.length})
+              </button>
+            )}
+            <span className="muted small">Bots play their own turns. Not enough people? Add bots to start now.</span>
+          </div>
+        )}
 
         {mySeat ? (
           <>

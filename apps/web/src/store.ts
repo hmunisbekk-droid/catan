@@ -9,6 +9,7 @@ export interface SeatInfo {
   color: Color;
   ready: boolean;
   connected: boolean;
+  bot?: boolean;
 }
 
 export interface RoomInfo {

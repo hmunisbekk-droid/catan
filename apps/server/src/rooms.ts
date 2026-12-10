@@ -8,6 +8,7 @@ import {
   baseScenario,
   applyAction,
   autoAction,
+  botAction,
   createGame,
   victoryPoints,
   waitingOn,
@@ -42,6 +43,8 @@ export interface Seat {
   disconnectedAt: number | null;
   /** While disconnected: when the seat stops being held and a vote opens (FR-6.2). */
   holdUntil?: number | null;
+  /** A computer player run by the server; always connected and ready. */
+  bot?: boolean;
 }
 
 export type VoteChoice = 'wait' | 'end';
@@ -97,8 +100,8 @@ export function load() {
     for (const u of data.users ?? []) users.set(u.token, u);
     for (const r of data.rooms ?? []) {
       for (const s of r.seats) {
-        s.connected = false;
-        s.disconnectedAt = Date.now();
+        s.connected = !!s.bot;
+        s.disconnectedAt = s.bot ? null : Date.now();
         // A restart is not the players' fault: everyone gets a fresh 5 minutes.
         s.holdUntil = null;
       }
@@ -349,7 +352,7 @@ function holdEnds(seat: Seat) {
 
 /** Seated players who are here and can vote. */
 export function voters(room: Room) {
-  return room.seats.filter((s) => s.connected && s.id !== room.vote?.target).map((s) => s.id);
+  return room.seats.filter((s) => s.connected && !s.bot && s.id !== room.vote?.target).map((s) => s.id);
 }
 
 function note(room: Room, text: string) {
@@ -413,6 +416,74 @@ export function settleVote(room: Room, now = Date.now()): boolean {
     return true;
   }
   return false;
+}
+
+// ------------------------------------------------------------------ bots
+
+const BOT_NAMES = ['Bot Ada', 'Bot Bram', 'Bot Cleo', 'Bot Dex', 'Bot Esme', 'Bot Finn'];
+/** Pause between a bot's moves, so people can follow what it does. */
+export const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 800);
+const botLastMove = new Map<string, number>();
+const botTurnMoves = new Map<string, { turn: number; n: number }>();
+
+/** Adds a computer player to a lobby. Returns an error message, or null. */
+export function addBot(room: Room): string | null {
+  if (room.status !== 'lobby') return 'The game has already started';
+  if (room.seats.length >= 4) return 'The room is full';
+  const used = new Set(room.seats.map((s) => s.color));
+  const name = BOT_NAMES.find((n) => !room.seats.some((s) => s.name === n)) ?? 'Bot';
+  room.seats.push({
+    id: `bot-${randomUUID()}`,
+    name: uniqueName(room, name),
+    color: COLORS.find((c) => !used.has(c))!,
+    ready: true,
+    connected: true,
+    disconnectedAt: null,
+    bot: true,
+  });
+  save();
+  return null;
+}
+
+/**
+ * Makes at most one bot move per call (called a few times a second). Bots pause
+ * while no person in the room is connected, so an abandoned game doesn't run on.
+ */
+export function botTick(room: Room, now = Date.now()): boolean {
+  const g = room.game;
+  if (!g || room.status !== 'playing' || room.vote) return false;
+  const bots = room.seats.filter((s) => s.bot);
+  if (!bots.length || !room.seats.some((s) => !s.bot && s.connected)) return false;
+  if (now - (botLastMove.get(room.code) ?? 0) < BOT_DELAY_MS) return false;
+  const waiting = waitingOn(g);
+  const due = bots.find((b) => waiting.includes(b.id)) ?? bots.find((b) => g.tradeOffers.some((o) => o.to.includes(b.id) && !o.responses[b.id] && o.from !== b.id));
+  if (!due) return false;
+
+  // Safety net: a bot that keeps acting within one turn ends it.
+  const count = botTurnMoves.get(room.code);
+  const n = count?.turn === g.turn.number ? count.n + 1 : 1;
+  botTurnMoves.set(room.code, { turn: g.turn.number, n });
+
+  let action = n > 60 ? null : botAction(g, due.id, secureRng);
+  let pid = due.id;
+  try {
+    if (!action) throw new Error('no bot move');
+    room.game = applyAction(g, pid, action, secureRng);
+  } catch (e) {
+    // Fall back to the same automatic move the turn timer would make.
+    const auto = autoAction(g, secureRng);
+    if (auto && room.seats.find((s) => s.id === auto.pid)?.bot) {
+      [pid, action] = [auto.pid, auto.action];
+      room.game = applyAction(g, pid, action, secureRng);
+    } else {
+      const offer = g.tradeOffers.find((o) => o.to.includes(due.id) && !o.responses[due.id]);
+      if (!offer) return false;
+      room.game = applyAction(g, due.id, { type: 'respondTrade', offerId: offer.id, response: 'decline' }, secureRng);
+    }
+  }
+  botLastMove.set(room.code, now);
+  afterAction(room);
+  return true;
 }
 
 export function roomInfo(room: Room) {

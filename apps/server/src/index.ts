@@ -7,7 +7,10 @@ import { Server, type Socket } from 'socket.io';
 import { COLORS, EngineError, MODES, viewFor, type Action, type Color } from '@hex/engine';
 import {
   act,
+  addBot,
+  botTick,
   castVote,
+  BOT_DELAY_MS,
   clean,
   createGuest,
   createRoom,
@@ -242,16 +245,24 @@ io.on('connection', (socket: Socket) => {
     const room = c.room!;
     room.settings = sanitizeSettings(settings, room.settings);
     if (typeof isPublic === 'boolean') room.isPublic = isPublic;
-    for (const s of room.seats) s.ready = false;
+    for (const s of room.seats) s.ready = !!s.bot;
     save();
     broadcast(room);
+  });
+
+  socket.on('room:addBot', () => {
+    if (!lobbyOnly() || !hostOnly()) return;
+    const problem = addBot(c.room!);
+    if (problem) return err('INVALID', problem);
+    broadcast(c.room!);
   });
 
   socket.on('room:kick', ({ playerId }: { playerId: string }) => {
     if (!lobbyOnly() || !hostOnly() || playerId === user.id) return;
     const room = c.room!;
+    const bot = room.seats.find((s) => s.id === playerId)?.bot;
     room.seats = room.seats.filter((s) => s.id !== playerId);
-    room.kicked.push(playerId);
+    if (!bot) room.kicked.push(playerId);
     for (const [sid, other] of conns) {
       if (other.room?.code === room.code && other.user.id === playerId) {
         other.spectator = true;
@@ -278,7 +289,7 @@ io.on('connection', (socket: Socket) => {
     if (!room || room.status !== 'finished' || !hostOnly()) return;
     room.status = 'lobby';
     room.game = null;
-    for (const s of room.seats) s.ready = false;
+    for (const s of room.seats) s.ready = !!s.bot;
     save();
     broadcast(room);
   });
@@ -347,6 +358,17 @@ setInterval(() => {
     }
   }
 }, 1000);
+
+// Bots move on their own, faster loop.
+setInterval(() => {
+  for (const room of rooms.values()) {
+    try {
+      if (botTick(room)) broadcast(room);
+    } catch (e) {
+      console.error(`bot failed in room ${room.code}`, e);
+    }
+  }
+}, Math.max(20, Math.min(250, BOT_DELAY_MS / 2)));
 
 const portArg = process.argv.indexOf('--port');
 const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.PORT ?? 3001));

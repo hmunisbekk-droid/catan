@@ -11,7 +11,8 @@ export function Players({ game }: { game: GameView }) {
       {game.players.map((p) => {
         const c = PLAYER_COLOR[p.color];
         const active = game.turn.active === p.id && game.phase !== 'ended';
-        const online = seats.find((s) => s.id === p.id)?.connected ?? true;
+        const seat = seats.find((s) => s.id === p.id);
+        const online = seat?.connected ?? true;
         const waiting = game.pendingDiscards[p.id] !== undefined || game.pendingGold[p.id] !== undefined;
         return (
           <div key={p.id} className={`player ${active ? 'active' : ''} ${p.id === game.me ? 'me' : ''}`} style={{ borderColor: c.fill }}>
@@ -19,6 +20,7 @@ export function Players({ game }: { game: GameView }) {
               <span className="swatch" style={{ background: c.fill, borderColor: c.stroke }} aria-label={p.color} />
               <b className="pname">{p.name}</b>
               {p.id === game.me && <span className="tag">you</span>}
+              {seat?.bot && <span className="tag" title="Computer player">🤖</span>}
               {!online && <span className="tag warn">reconnecting…</span>}
               {waiting && <span className="tag">choosing</span>}
             </div>

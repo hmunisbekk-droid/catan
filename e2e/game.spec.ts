@@ -139,3 +139,29 @@ test('players vote to wait for, then end the game without, a disconnected player
     await expect(p.getByRole('dialog', { name: 'Results' })).toContainText('Game ended by vote — no winner');
   }
 });
+
+test('one person fills the room with bots and plays with them', async ({ browser }) => {
+  const host = await newPlayer(browser);
+  await createRoom(host, 'Solo');
+  await expect(host.getByText('Waiting for at least 2 more player(s)…')).toBeVisible();
+  await host.getByRole('button', { name: 'Fill with bots (2)' }).click();
+  await expect(host.getByRole('heading', { name: 'Players (3/4)' })).toBeVisible();
+  await expect(host.locator('.seat', { hasText: '🤖 bot' })).toHaveCount(2);
+  // A bot can be removed and another added.
+  await host.getByRole('button', { name: 'Remove Bot Bram' }).click();
+  await expect(host.getByRole('heading', { name: 'Players (2/4)' })).toBeVisible();
+  await host.getByRole('button', { name: '🤖 Add bot' }).click();
+  await expect(host.getByRole('heading', { name: 'Players (3/4)' })).toBeVisible();
+
+  await host.getByRole('button', { name: "I'm ready" }).click();
+  await host.getByRole('button', { name: 'Start game' }).click();
+  await expect(status(host)).toBeVisible();
+  await expect(host.locator('.player', { hasText: 'Bot Ada' })).toContainText('🤖');
+
+  // The person places their pieces and plays two turns; the bots do the rest.
+  const log = await playUntil([host], (l) => l.filter((x) => x === 'end').length >= 2, 200);
+  expect(log.filter((x) => x === 'settlement')).toHaveLength(2);
+  expect(await host.locator('.building').count()).toBeGreaterThanOrEqual(6);
+  // Bots took their turns too.
+  await expect(host.locator('.log').getByText(/Bot (Ada|Cleo) rolls \d \+ \d =/).first()).toBeAttached();
+});
