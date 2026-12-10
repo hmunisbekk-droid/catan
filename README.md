@@ -24,6 +24,22 @@ Engine tests (rules, privacy, random full games):
 npm test
 ```
 
+End-to-end tests (Playwright). They build the client, start a server on :3100 with an
+empty temporary save file, and drive several browser players through real games:
+lobby and validation, set-up and three turns in Classic, High Seas, Weavers' Villages and
+Corsair Strongholds, spectators, reload-to-rejoin and chat.
+
+```bash
+npm run e2e          # locally uses your installed Google Chrome
+```
+
+On CI, Playwright's own Chromium is used instead (`npx playwright install chromium`).
+Set `E2E_DEBUG=1` to print each move the test driver makes.
+
+**CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. It
+has two jobs: (1) typecheck, unit tests and build; (2) the end-to-end tests. When the
+end-to-end job fails it uploads the Playwright report and traces.
+
 ### Try a game alone (test-only bots)
 
 The spec rules AI players out of the game itself. `scripts/test-bots.ts` is a **test helper**
@@ -104,4 +120,4 @@ Judgment calls, worth checking against your rulebook:
   Today there are guests only, with JSON-file persistence on a single instance.
 - **Admin:** no admin UI and no bans (a minimal REST API exists).
 - **Process items:** the 5-minute "vote to wait / end" after a disconnect, i18n files,
-  Playwright/k6 tests and CI.
+  and k6 load tests.
