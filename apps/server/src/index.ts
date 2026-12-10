@@ -7,22 +7,26 @@ import { Server, type Socket } from 'socket.io';
 import { COLORS, EngineError, MODES, viewFor, type Action, type Color } from '@hex/engine';
 import {
   act,
+  castVote,
   clean,
   createGuest,
   createRoom,
   leaveRoom,
   load,
+  markConnected,
   roomInfo,
   rooms,
   sanitizeSettings,
   save,
   seatUser,
+  settleVote,
   startGame,
   tick,
   users,
   validName,
   type Room,
   type User,
+  type VoteChoice,
 } from './rooms';
 
 load();
@@ -148,9 +152,7 @@ function setConnected(room: Room, userId: string, connected: boolean) {
   if (!seat) return;
   const stillThere = [...conns.values()].some((c) => c.room?.code === room.code && c.user.id === userId && !c.spectator);
   const now = connected || stillThere;
-  if (seat.connected === now) return;
-  seat.connected = now;
-  seat.disconnectedAt = now ? null : Date.now();
+  if (!markConnected(room, seat, now)) return;
   io.to(room.code).emit('player:connection', { playerId: userId, connected: now });
 }
 
@@ -299,6 +301,14 @@ io.on('connection', (socket: Socket) => {
     broadcast(room);
   });
 
+  socket.on('vote:cast', ({ choice }: { choice: VoteChoice }) => {
+    const room = c.room;
+    if (!room || c.spectator) return err('INVALID', 'You are not playing in this room');
+    const problem = castVote(room, user.id, choice);
+    if (problem) return err('INVALID', problem);
+    broadcast(room);
+  });
+
   socket.on('chat:send', ({ text, emote }: { text: string; emote?: boolean }) => {
     const room = c.room;
     if (!room || typeof text !== 'string') return;
@@ -327,7 +337,10 @@ io.on('connection', (socket: Socket) => {
 setInterval(() => {
   for (const room of rooms.values()) {
     try {
-      if (room.status === 'playing' && tick(room)) broadcast(room);
+      if (room.status !== 'playing') continue;
+      const voted = settleVote(room);
+      if (voted) save();
+      if (tick(room) || voted) broadcast(room);
     } catch (e) {
       // One broken game must never take the server down.
       console.error(`tick failed in room ${room.code}`, e);

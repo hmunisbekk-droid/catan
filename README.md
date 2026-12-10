@@ -36,6 +36,12 @@ npm run e2e          # locally uses your installed Google Chrome
 On CI, Playwright's own Chromium is used instead (`npx playwright install chromium`).
 Set `E2E_DEBUG=1` to print each move the test driver makes.
 
+**Disconnects (FR-6.2).** A disconnected player's turn is played automatically after 60 s.
+Their seat is held for 5 minutes; then the players still connected vote to wait 5 more
+minutes or to end the game with no winner. More than half voting "end" ends it; a tie, or
+not voting within 60 s, means waiting. The vote is cancelled if the player comes back.
+`SEAT_HOLD_MS` and `VOTE_MS` change those times (the e2e tests use a 4-second hold).
+
 **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. It
 has two jobs: (1) typecheck, unit tests and build; (2) the end-to-end tests. When the
 end-to-end job fails it uploads the Playwright report and traces.
@@ -119,5 +125,4 @@ Judgment calls, worth checking against your rulebook:
 - **Accounts:** email/Google accounts, PostgreSQL, Redis and the multi-instance pub/sub.
   Today there are guests only, with JSON-file persistence on a single instance.
 - **Admin:** no admin UI and no bans (a minimal REST API exists).
-- **Process items:** the 5-minute "vote to wait / end" after a disconnect, i18n files,
-  and k6 load tests.
+- **Process items:** i18n files and k6 load tests.

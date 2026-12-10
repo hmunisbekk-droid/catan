@@ -27,7 +27,8 @@ export default defineConfig({
     // The server serves the built client, so build first.
     command: `npm run build && npx tsx apps/server/src/index.ts --port ${PORT}`,
     url: `http://localhost:${PORT}/api/modes`,
-    env: { DATA_DIR: dataDir },
+    // Short seat hold so the disconnect-vote test doesn't wait 5 minutes.
+    env: { DATA_DIR: dataDir, SEAT_HOLD_MS: '4000', VOTE_MS: '30000' },
     reuseExistingServer: false,
     timeout: 120_000,
   },

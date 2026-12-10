@@ -19,6 +19,15 @@ export interface RoomInfo {
   status: 'lobby' | 'playing' | 'finished';
   seats: SeatInfo[];
   deadline: number | null;
+  vote: VoteInfo | null;
+}
+
+export interface VoteInfo {
+  target: string;
+  startedAt: number;
+  endsAt: number;
+  holdMs: number;
+  votes: Record<string, 'wait' | 'end'>;
 }
 
 export interface ChatMessage {

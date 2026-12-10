@@ -277,3 +277,6 @@ input, select {
 .scenario-actions { border-left: 1px dashed var(--line, #c9b99a); padding-left: 8px; }
 .mode-rules { margin: 6px 0 0; padding-left: 18px; color: var(--muted, #6b5d48); }
 .mode-rules li { margin: 2px 0; }
+
+.danger-btn { background: #b3261e; color: #fff; border-color: #b3261e; }
+.danger-btn[aria-pressed='true'], .primary[aria-pressed='true'] { outline: 3px solid var(--accent, #333); outline-offset: 2px; }

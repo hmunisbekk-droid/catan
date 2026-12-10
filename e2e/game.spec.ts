@@ -105,3 +105,37 @@ test('chat messages reach everyone in the room', async ({ browser }) => {
   await guest.getByPlaceholder('Message').press('Enter');
   await expect(host.getByText('hello there')).toBeVisible();
 });
+
+test('players vote to wait for, then end the game without, a disconnected player', async ({ browser }) => {
+  const host = await newPlayer(browser);
+  const code = await createRoom(host, 'Alice');
+  const bobby = await newPlayer(browser);
+  const carol = await newPlayer(browser);
+  await joinRoom(bobby, code, 'Bobby');
+  await joinRoom(carol, code, 'Carol');
+  await expect(host.getByRole('heading', { name: 'Players (3/4)' })).toBeVisible();
+  for (const p of [host, bobby, carol]) await p.getByRole('button', { name: "I'm ready" }).click();
+  await host.getByRole('button', { name: 'Start game' }).click();
+  await expect(status(carol)).toBeVisible();
+
+  // Carol leaves; after the seat hold (4 s in tests) Alice and Bobby are asked to vote.
+  await carol.context().close();
+  const vote = (p: typeof host) => p.getByRole('dialog', { name: 'Disconnect vote' });
+  await expect(host.locator('.player', { hasText: 'Carol' })).toContainText('reconnecting');
+  await expect(vote(host)).toBeVisible({ timeout: 15_000 });
+  await expect(vote(bobby)).toContainText('Carol has left');
+
+  // One "wait" out of two voters is a tie, and a tie waits.
+  await vote(host).getByRole('button', { name: /^Wait \d+ (seconds|minutes) more$/ }).click();
+  await expect(vote(host)).toBeHidden();
+  await expect(host.getByText(/will wait .* more for Carol/).first()).toBeAttached();
+
+  // The seat is held again, then the vote reopens; both vote to end.
+  await expect(vote(host)).toBeVisible({ timeout: 15_000 });
+  await vote(host).getByRole('button', { name: 'End game, no winner' }).click();
+  await expect(vote(bobby)).toContainText('End 1 of 2');
+  await vote(bobby).getByRole('button', { name: 'End game, no winner' }).click();
+  for (const p of [host, bobby]) {
+    await expect(p.getByRole('dialog', { name: 'Results' })).toContainText('Game ended by vote — no winner');
+  }
+});

@@ -40,6 +40,20 @@ export interface Seat {
   ready: boolean;
   connected: boolean;
   disconnectedAt: number | null;
+  /** While disconnected: when the seat stops being held and a vote opens (FR-6.2). */
+  holdUntil?: number | null;
+}
+
+export type VoteChoice = 'wait' | 'end';
+
+/** Players still here vote to wait for a disconnected player or end the game. */
+export interface Vote {
+  target: string;
+  startedAt: number;
+  endsAt: number;
+  /** How long the seat is held, for the dialog's wording. */
+  holdMs: number;
+  votes: Record<string, VoteChoice>;
 }
 
 export interface ChatMessage {
@@ -65,6 +79,7 @@ export interface Room {
   /** Who the game is waiting on, and since when (turn timer / AFK skip). */
   waitKey: string;
   waitSince: number;
+  vote?: Vote | null;
   history: { gameId: string; mode: Mode; endedAt: number; winner: string | null; players: { id: string; name: string; vp: number }[] }[];
 }
 
@@ -84,7 +99,10 @@ export function load() {
       for (const s of r.seats) {
         s.connected = false;
         s.disconnectedAt = Date.now();
+        // A restart is not the players' fault: everyone gets a fresh 5 minutes.
+        s.holdUntil = null;
       }
+      r.vote = null;
       if (r.game) migrate(r.game);
       rooms.set(r.code, r);
     }
@@ -212,6 +230,16 @@ function uniqueName(room: Room, name: string) {
   return n;
 }
 
+/** Marks a seat (dis)connected. Returns false when nothing changed. */
+export function markConnected(room: Room, seat: Seat, connected: boolean, now = Date.now()) {
+  if (seat.connected === connected) return false;
+  seat.connected = connected;
+  seat.disconnectedAt = connected ? null : now;
+  seat.holdUntil = null;
+  if (room.vote) settleVote(room, now);
+  return true;
+}
+
 export function leaveRoom(room: Room, userId: string) {
   if (room.status !== 'lobby') return;
   room.seats = room.seats.filter((s) => s.id !== userId);
@@ -300,6 +328,93 @@ export function tick(room: Room): boolean {
   return true;
 }
 
+// ------------------------------------------------------------ disconnect vote
+
+/** How long a disconnected player's seat is held before the others vote (FR-6.2). */
+export const SEAT_HOLD_MS = Number(process.env.SEAT_HOLD_MS ?? 5 * 60_000);
+/** How long the vote stays open; players who don't vote count as "wait". */
+export const VOTE_MS = Number(process.env.VOTE_MS ?? 60_000);
+
+const seatName = (room: Room, id: string) => room.seats.find((s) => s.id === id)?.name ?? 'A player';
+
+/** "5 minutes", "1 minute", "4 seconds". */
+export function duration(ms: number) {
+  const [n, unit] = ms >= 60_000 ? [Math.round(ms / 60_000), 'minute'] : [Math.round(ms / 1000), 'second'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
+function holdEnds(seat: Seat) {
+  return seat.holdUntil ?? (seat.disconnectedAt ?? Date.now()) + SEAT_HOLD_MS;
+}
+
+/** Seated players who are here and can vote. */
+export function voters(room: Room) {
+  return room.seats.filter((s) => s.connected && s.id !== room.vote?.target).map((s) => s.id);
+}
+
+function note(room: Room, text: string) {
+  const g = room.game!;
+  room.game = { ...g, version: g.version + 1, log: [...g.log, { n: g.log.length, text }] };
+}
+
+/** Records a vote. Returns an error message, or null when it counted. */
+export function castVote(room: Room, userId: string, choice: VoteChoice, now = Date.now()): string | null {
+  if (!room.vote || room.status !== 'playing') return 'There is no vote right now';
+  if (choice !== 'wait' && choice !== 'end') return 'Invalid choice';
+  if (!voters(room).includes(userId)) return 'You cannot vote in this room';
+  room.vote.votes[userId] = choice;
+  settleVote(room, now);
+  save();
+  return null;
+}
+
+/**
+ * Opens, cancels or settles the vote. More than half of the voters choosing "end"
+ * ends the game; otherwise waiting wins (ties, and anyone who didn't vote, count as wait).
+ * Returns true when something changed.
+ */
+export function settleVote(room: Room, now = Date.now()): boolean {
+  if (room.status !== 'playing' || !room.game) return false;
+  const v = room.vote;
+  if (!v) {
+    if (!voters(room).length) return false; // nobody here to vote
+    const gone = room.seats.find((s) => !s.connected && s.disconnectedAt !== null && now >= holdEnds(s));
+    if (!gone) return false;
+    room.vote = { target: gone.id, startedAt: now, endsAt: now + VOTE_MS, holdMs: SEAT_HOLD_MS, votes: {} };
+    note(room, `🗳 ${gone.name} has been away for ${duration(SEAT_HOLD_MS)}. Vote to wait or to end the game.`);
+    return true;
+  }
+  const target = room.seats.find((s) => s.id === v.target);
+  const vs = voters(room);
+  if (!target || target.connected || !vs.length) {
+    room.vote = null;
+    if (target?.connected) note(room, `🗳 ${target.name} is back — the vote is cancelled.`);
+    return true;
+  }
+  const ends = vs.filter((id) => v.votes[id] === 'end').length;
+  const waits = vs.filter((id) => v.votes[id] === 'wait').length;
+  if (ends * 2 > vs.length) {
+    room.vote = null;
+    const g = room.game;
+    room.game = {
+      ...g,
+      phase: 'ended',
+      winner: null,
+      version: g.version + 1,
+      log: [...g.log, { n: g.log.length, text: `🗳 The players voted to end the game after ${target.name} left. No one wins.` }],
+    };
+    afterAction(room);
+    return true;
+  }
+  if (waits * 2 >= vs.length || now >= v.endsAt) {
+    room.vote = null;
+    target.holdUntil = now + SEAT_HOLD_MS;
+    note(room, `🗳 The players will wait ${duration(SEAT_HOLD_MS)} more for ${seatName(room, target.id)}.`);
+    return true;
+  }
+  return false;
+}
+
 export function roomInfo(room: Room) {
   return {
     code: room.code,
@@ -309,6 +424,7 @@ export function roomInfo(room: Room) {
     status: room.status,
     seats: room.seats,
     deadline: deadline(room),
+    vote: room.vote ?? null,
     history: room.history,
   };
 }

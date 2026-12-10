@@ -1,3 +1,4 @@
+import { VoteDialog } from './VoteDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { geometryFor, MODES, type GameView } from '@hex/engine';
 import { useStore } from '../store';
@@ -47,7 +48,7 @@ export function statusText(g: GameView, me: string | null): string {
     case 'main':
       return g.turn.freeRoads ? `${who}: place ${g.turn.freeRoads} free road(s)` : mine ? 'Trade and build, then end your turn' : `${who}'s turn`;
     case 'ended':
-      return `${name(g.winner!)} wins!`;
+      return g.winner ? `${name(g.winner)} wins!` : 'Game over — no winner';
   }
 }
 
@@ -247,6 +248,7 @@ export function Game({ onExit }: { onExit: () => void }) {
         </button>
       )}
       <Dialogs game={g} toast={toast} />
+      {g.phase !== 'ended' && <VoteDialog game={g} now={now} />}
       {g.phase === 'ended' && <Results game={g} onExit={onExit} />}
     </div>
   );
