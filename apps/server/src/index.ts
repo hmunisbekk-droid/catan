@@ -1,0 +1,340 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server, type Socket } from 'socket.io';
+import { COLORS, EngineError, MODES, viewFor, type Action, type Color } from '@hex/engine';
+import {
+  act,
+  clean,
+  createGuest,
+  createRoom,
+  leaveRoom,
+  load,
+  roomInfo,
+  rooms,
+  sanitizeSettings,
+  save,
+  seatUser,
+  startGame,
+  tick,
+  users,
+  validName,
+  type Room,
+  type User,
+} from './rooms';
+
+load();
+
+const app = express();
+app.use(express.json({ limit: '32kb' }));
+const http = createServer(app);
+const io = new Server(http, { cors: { origin: true } });
+
+const userFromToken = (t: unknown): User | null => (typeof t === 'string' && users.get(t)) || null;
+const auth = (req: express.Request) => userFromToken(req.headers.authorization?.replace(/^Bearer /, ''));
+
+// ------------------------------------------------------------------ REST
+
+app.post('/api/guest', (req, res) => {
+  const name = validName(req.body?.name);
+  if (!name) return res.status(400).json({ error: 'Nickname must be 3–16 characters (no profanity).' });
+  const u = createGuest(name);
+  res.json({ token: u.token, id: u.id, name: u.name });
+});
+
+app.get('/api/me', (req, res) => {
+  const u = auth(req);
+  if (!u) return res.status(401).json({ error: 'Not signed in' });
+  res.json({ id: u.id, name: u.name });
+});
+
+app.get('/api/modes', (_req, res) => res.json(MODES));
+
+app.post('/api/rooms', (req, res) => {
+  const u = auth(req);
+  if (!u) return res.status(401).json({ error: 'Not signed in' });
+  const room = createRoom(u, req.body?.settings, !!req.body?.isPublic);
+  res.json({ code: room.code, link: `/room/${room.code}` });
+});
+
+app.get('/api/rooms', (req, res) => {
+  const mode = req.query.mode;
+  const list = [...rooms.values()]
+    .filter((r) => r.isPublic && r.status === 'lobby' && r.seats.length < 4 && (!mode || r.settings.mode === mode))
+    .map((r) => ({ code: r.code, mode: r.settings.mode, players: r.seats.length, host: r.seats.find((s) => s.id === r.hostId)?.name ?? '' }));
+  res.json(list);
+});
+
+app.get('/api/rooms/:code', (req, res) => {
+  const room = rooms.get(req.params.code.toUpperCase());
+  if (!room) return res.status(404).json({ error: 'Room not found' });
+  res.json(roomInfo(room));
+});
+
+app.post('/api/quickmatch', (req, res) => {
+  const u = auth(req);
+  if (!u) return res.status(401).json({ error: 'Not signed in' });
+  const mode = MODES.find((m) => m.id === req.body?.mode)?.id ?? 'base';
+  const open = [...rooms.values()]
+    .filter((r) => r.isPublic && r.status === 'lobby' && r.seats.length < 4 && r.settings.mode === mode && !r.kicked.includes(u.id))
+    .sort((a, b) => b.seats.length - a.seats.length)[0];
+  const room = open ?? createRoom(u, { mode }, true);
+  res.json({ code: room.code, link: `/room/${room.code}` });
+});
+
+app.get('/api/users/me/games', (req, res) => {
+  const u = auth(req);
+  if (!u) return res.status(401).json({ error: 'Not signed in' });
+  const games = [...rooms.values()].flatMap((r) =>
+    r.history.filter((h) => h.players.some((p) => p.id === u.id)).map((h) => ({ ...h, room: r.code })),
+  );
+  res.json(games.sort((a, b) => b.endedAt - a.endedAt));
+});
+
+// Minimal admin API (FR-9), enabled only when ADMIN_TOKEN is set.
+const ADMIN = process.env.ADMIN_TOKEN;
+app.get('/api/admin/rooms', (req, res) => {
+  if (!ADMIN || req.headers.authorization !== `Bearer ${ADMIN}`) return res.status(403).end();
+  res.json([...rooms.values()].map((r) => ({ ...roomInfo(r), version: r.game?.version ?? null })));
+});
+app.post('/api/admin/rooms/:code/close', (req, res) => {
+  if (!ADMIN || req.headers.authorization !== `Bearer ${ADMIN}`) return res.status(403).end();
+  const room = rooms.get(req.params.code);
+  if (!room) return res.status(404).end();
+  io.to(room.code).emit('room:closed');
+  rooms.delete(room.code);
+  save();
+  res.json({ ok: true });
+});
+
+// Static client in production.
+const here = dirname(fileURLToPath(import.meta.url));
+const dist = join(here, '../../web/dist');
+if (existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get(/^\/(?!api|socket\.io).*/, (_req, res) => res.sendFile(join(dist, 'index.html')));
+}
+
+// ------------------------------------------------------------------ sockets
+
+interface Conn {
+  user: User;
+  room: Room | null;
+  spectator: boolean;
+  lastChat: number;
+  bucket: { tokens: number; at: number };
+}
+
+const conns = new Map<string, Conn>();
+
+function broadcast(room: Room) {
+  const info = roomInfo(room);
+  for (const [sid, c] of conns) {
+    if (c.room?.code !== room.code) continue;
+    const sock = io.sockets.sockets.get(sid);
+    if (!sock) continue;
+    sock.emit('room:state', info);
+    if (room.game) {
+      const seated = !c.spectator && room.game.players.some((p) => p.id === c.user.id);
+      sock.emit('game:state', viewFor(room.game, seated ? c.user.id : null));
+    }
+  }
+}
+
+function setConnected(room: Room, userId: string, connected: boolean) {
+  const seat = room.seats.find((s) => s.id === userId);
+  if (!seat) return;
+  const stillThere = [...conns.values()].some((c) => c.room?.code === room.code && c.user.id === userId && !c.spectator);
+  const now = connected || stillThere;
+  if (seat.connected === now) return;
+  seat.connected = now;
+  seat.disconnectedAt = now ? null : Date.now();
+  io.to(room.code).emit('player:connection', { playerId: userId, connected: now });
+}
+
+function rateOk(c: Conn) {
+  const now = Date.now();
+  c.bucket.tokens = Math.min(20, c.bucket.tokens + ((now - c.bucket.at) / 1000) * 20);
+  c.bucket.at = now;
+  if (c.bucket.tokens < 1) return false;
+  c.bucket.tokens--;
+  return true;
+}
+
+io.on('connection', (socket: Socket) => {
+  const user = userFromToken(socket.handshake.auth?.token);
+  if (!user) {
+    socket.emit('auth:error');
+    socket.disconnect();
+    return;
+  }
+  const c: Conn = { user, room: null, spectator: false, lastChat: 0, bucket: { tokens: 20, at: Date.now() } };
+  conns.set(socket.id, c);
+
+  const err = (code: string, message: string) => socket.emit('game:error', { code, message });
+  const hostOnly = () => {
+    if (!c.room || c.room.hostId !== user.id) {
+      err('INVALID', 'Only the host can do that');
+      return false;
+    }
+    return true;
+  };
+  const lobbyOnly = () => {
+    if (!c.room || c.room.status !== 'lobby') {
+      err('INVALID', 'The game has already started');
+      return false;
+    }
+    return true;
+  };
+
+  socket.on('room:join', ({ code, spectate }: { code: string; spectate?: boolean }) => {
+    const room = rooms.get(String(code ?? '').toUpperCase());
+    if (!room) return socket.emit('room:notFound');
+    if (c.room) socket.leave(c.room.code);
+    c.room = room;
+    socket.join(room.code);
+    const seat = spectate ? room.seats.find((s) => s.id === user.id) : seatUser(room, user);
+    c.spectator = !seat;
+    if (room.kicked.includes(user.id) && !seat) socket.emit('room:kicked');
+    if (seat) setConnected(room, user.id, true);
+    socket.emit('chat:history', room.chat.slice(-100));
+    save();
+    broadcast(room);
+  });
+
+  socket.on('room:leave', () => {
+    const room = c.room;
+    if (!room) return;
+    socket.leave(room.code);
+    c.room = null;
+    leaveRoom(room, user.id);
+    setConnected(room, user.id, false);
+    save();
+    broadcast(room);
+  });
+
+  socket.on('room:setColor', ({ color }: { color: Color }) => {
+    if (!lobbyOnly()) return;
+    const room = c.room!;
+    const seat = room.seats.find((s) => s.id === user.id);
+    if (!seat || !COLORS.includes(color) || room.seats.some((s) => s.color === color && s.id !== user.id)) return;
+    seat.color = color;
+    seat.ready = false;
+    save();
+    broadcast(room);
+  });
+
+  socket.on('room:ready', ({ ready }: { ready: boolean }) => {
+    if (!lobbyOnly()) return;
+    const seat = c.room!.seats.find((s) => s.id === user.id);
+    if (!seat) return;
+    seat.ready = !!ready;
+    save();
+    broadcast(c.room!);
+  });
+
+  socket.on('room:updateSettings', ({ settings, isPublic }: { settings?: object; isPublic?: boolean }) => {
+    if (!lobbyOnly() || !hostOnly()) return;
+    const room = c.room!;
+    room.settings = sanitizeSettings(settings, room.settings);
+    if (typeof isPublic === 'boolean') room.isPublic = isPublic;
+    for (const s of room.seats) s.ready = false;
+    save();
+    broadcast(room);
+  });
+
+  socket.on('room:kick', ({ playerId }: { playerId: string }) => {
+    if (!lobbyOnly() || !hostOnly() || playerId === user.id) return;
+    const room = c.room!;
+    room.seats = room.seats.filter((s) => s.id !== playerId);
+    room.kicked.push(playerId);
+    for (const [sid, other] of conns) {
+      if (other.room?.code === room.code && other.user.id === playerId) {
+        other.spectator = true;
+        io.sockets.sockets.get(sid)?.emit('room:kicked');
+      }
+    }
+    save();
+    broadcast(room);
+  });
+
+  socket.on('room:start', () => {
+    if (!lobbyOnly() || !hostOnly()) return;
+    try {
+      startGame(c.room!);
+    } catch (e) {
+      return err('INVALID', (e as Error).message);
+    }
+    save();
+    broadcast(c.room!);
+  });
+
+  socket.on('room:playAgain', () => {
+    const room = c.room;
+    if (!room || room.status !== 'finished' || !hostOnly()) return;
+    room.status = 'lobby';
+    room.game = null;
+    for (const s of room.seats) s.ready = false;
+    save();
+    broadcast(room);
+  });
+
+  socket.on('game:action', ({ version, action }: { version: number; action: Action }) => {
+    const room = c.room;
+    if (!room?.game || c.spectator) return err('INVALID', 'You are not playing in this room');
+    if (!rateOk(c)) return err('INVALID', 'Too many actions');
+    if (version !== room.game.version) {
+      err('STALE_VERSION', 'The game moved on — resyncing.');
+      return socket.emit('game:state', viewFor(room.game, user.id));
+    }
+    try {
+      act(room, user.id, action);
+    } catch (e) {
+      if (e instanceof EngineError) return err(e.code, e.message);
+      console.error(e);
+      return err('INVALID', 'Something went wrong');
+    }
+    broadcast(room);
+  });
+
+  socket.on('chat:send', ({ text, emote }: { text: string; emote?: boolean }) => {
+    const room = c.room;
+    if (!room || typeof text !== 'string') return;
+    const now = Date.now();
+    if (now - c.lastChat < 1000) return err('INVALID', 'Slow down (1 message per second)');
+    c.lastChat = now;
+    const t = clean(text.trim().slice(0, 200));
+    if (!t) return;
+    const seat = room.seats.find((s) => s.id === user.id);
+    const msg = { id: room.chat.length + 1, from: user.id, name: seat?.name ?? `${user.name} (spectator)`, text: t, time: now, emote: !!emote };
+    room.chat.push(msg);
+    if (room.chat.length > 300) room.chat.splice(0, room.chat.length - 300);
+    io.to(room.code).emit('chat:message', msg);
+    save();
+  });
+
+  socket.on('disconnect', () => {
+    conns.delete(socket.id);
+    if (c.room) {
+      setConnected(c.room, user.id, false);
+      broadcast(c.room);
+    }
+  });
+});
+
+setInterval(() => {
+  for (const room of rooms.values()) {
+    try {
+      if (room.status === 'playing' && tick(room)) broadcast(room);
+    } catch (e) {
+      // One broken game must never take the server down.
+      console.error(`tick failed in room ${room.code}`, e);
+    }
+  }
+}, 1000);
+
+const portArg = process.argv.indexOf('--port');
+const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.PORT ?? 3001));
+http.listen(PORT, () => console.log(`Hex Settlers server on http://localhost:${PORT}`));

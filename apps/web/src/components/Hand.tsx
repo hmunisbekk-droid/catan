@@ -1,0 +1,236 @@
+import { useEffect, useState } from 'react';
+import { DEV_NAMES, RESOURCES, WONDERS, WONDER_LEVELS, type DevCard, type GameView, type Hand, type WonderId } from '@hex/engine';
+import { useStore } from '../store';
+import { COST_LIST, RES_COLOR, RES_ICON, RES_LABEL } from '../ui';
+
+export type Tool = 'road' | 'ship' | 'settlement' | 'city' | 'moveShip' | 'harbor' | null;
+
+const afford = (h: Hand, cost: Partial<Hand>) => RESOURCES.every((r) => h[r] >= (cost[r] ?? 0));
+
+function Cost({ cost }: { cost: Partial<Hand> }) {
+  return (
+    <span className="cost">
+      {RESOURCES.flatMap((r) => Array.from({ length: cost[r] ?? 0 }, (_, i) => <span key={r + i} title={RES_LABEL[r]}>{RES_ICON[r]}</span>))}
+    </span>
+  );
+}
+
+const DIE_PIPS: Record<number, number[][]> = {
+  1: [[1, 1]],
+  2: [[0, 0], [2, 2]],
+  3: [[0, 0], [1, 1], [2, 2]],
+  4: [[0, 0], [0, 2], [2, 0], [2, 2]],
+  5: [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2]],
+  6: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]],
+};
+
+function Die({ n, rolling }: { n: number; rolling: boolean }) {
+  return (
+    <svg viewBox="0 0 30 30" className={`die ${rolling ? 'rolling' : ''}`} aria-label={`Die showing ${n}`}>
+      <rect x="1" y="1" width="28" height="28" rx="6" fill="#fffaf0" stroke="#5b4a2a" strokeWidth="1.5" />
+      {DIE_PIPS[n].map(([r, c], i) => (
+        <circle key={i} cx={7 + c * 8} cy={7 + r * 8} r="2.6" fill="#2b2b2b" />
+      ))}
+    </svg>
+  );
+}
+
+export function HandBar({
+  game: g,
+  tool,
+  setTool,
+  onTrade,
+  onEndTurn,
+}: {
+  game: GameView;
+  tool: Tool;
+  setTool: (t: Tool) => void;
+  onTrade: () => void;
+  onEndTurn: () => void;
+}) {
+  const { act, reduceMotion } = useStore();
+  const [rolling, setRolling] = useState(false);
+  const [gain, setGain] = useState<Partial<Hand> | null>(null);
+  const me = g.players.find((p) => p.id === g.me);
+  const myTurn = !!me && g.turn.active === me.id;
+  const main = myTurn && g.phase === 'main' && !g.turn.freeRoads;
+  const dice = g.turn.dice;
+  const diceKey = dice ? `${g.turn.number}-${dice.join()}` : '';
+
+  useEffect(() => {
+    if (!diceKey || reduceMotion) return;
+    setRolling(true);
+    const t = setTimeout(() => setRolling(false), 600);
+    return () => clearTimeout(t);
+  }, [diceKey, reduceMotion]);
+
+  const lp = g.lastProduction;
+  useEffect(() => {
+    if (!lp || !me) return;
+    const mine = lp.gains[me.id];
+    if (!mine) return;
+    setGain(mine);
+    const t = setTimeout(() => setGain(null), 1800);
+    return () => clearTimeout(t);
+  }, [lp?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!me) {
+    return (
+      <footer className="handbar">
+        <div className="dice">{dice && <><Die n={dice[0]} rolling={false} /><Die n={dice[1]} rolling={false} /></>}</div>
+      </footer>
+    );
+  }
+  const hand = me.hand!;
+  const legal = g.legal;
+  const left = me.piecesLeft;
+  const seas = g.mode !== 'base';
+  const sc = g.scenario;
+  const myWonder = (Object.keys(sc.wonders) as WonderId[]).find((w) => sc.wonders[w]?.owner === me.id);
+
+  const build: { tool: Exclude<Tool, null | 'moveShip' | 'harbor'>; label: string; cost: Partial<Hand>; ok: boolean }[] = [
+    { tool: 'road', label: 'Road', cost: COST_LIST.road, ok: left.roads > 0 && !!legal?.roads.length },
+    ...(seas ? [{ tool: 'ship' as const, label: 'Ship', cost: COST_LIST.ship, ok: left.ships > 0 && !!legal?.ships.length }] : []),
+    { tool: 'settlement', label: 'Settlement', cost: COST_LIST.settlement, ok: left.settlements > 0 && !!legal?.settlements.length },
+    { tool: 'city', label: 'City', cost: COST_LIST.city, ok: left.cities > 0 && !!legal?.cities.length },
+  ];
+
+  const devCounts = new Map<DevCard, { total: number; playable: number }>();
+  for (const d of me.devCards ?? []) {
+    const e = devCounts.get(d.type) ?? { total: 0, playable: 0 };
+    e.total++;
+    if (d.boughtOnTurn < g.turn.number) e.playable++;
+    devCounts.set(d.type, e);
+  }
+  const canPlayDev = myTurn && !g.turn.devPlayed && (g.phase === 'roll' || g.phase === 'main') && !g.turn.freeRoads;
+
+  function playDev(card: DevCard) {
+    if (card === 'yearOfPlenty' || card === 'monopoly') {
+      window.dispatchEvent(new CustomEvent('hex:dev', { detail: card }));
+      return;
+    }
+    if (card === 'knight' || card === 'roadBuilding') act({ type: 'playDevCard', card });
+  }
+
+  return (
+    <footer className="handbar">
+      <div className="hand" aria-label="Your resources">
+        {RESOURCES.map((r) => (
+          <div key={r} className={`rcard ${hand[r] ? '' : 'zero'}`} style={{ background: RES_COLOR[r] }} title={RES_LABEL[r]}>
+            <span className="ricon">{RES_ICON[r]}</span>
+            <span className="rcount">{hand[r]}</span>
+            <span className="rname">{RES_LABEL[r]}</span>
+            {gain?.[r] ? <span className={`gain ${reduceMotion ? '' : 'float'}`}>+{gain[r]}</span> : null}
+          </div>
+        ))}
+      </div>
+
+      <div className="devcards" aria-label="Development cards">
+        {[...devCounts.entries()].map(([type, c]) => (
+          <div key={type} className="devcard">
+            <div className="devname">
+              {DEV_NAMES[type]} ×{c.total}
+            </div>
+            {type === 'vp' ? (
+              <small className="muted">counts automatically</small>
+            ) : (
+              <button disabled={!canPlayDev || c.playable === 0} onClick={() => playDev(type)} title={c.playable === 0 ? 'Bought this turn — playable from your next turn' : ''}>
+                {c.playable === 0 ? 'Next turn' : 'Play'}
+              </button>
+            )}
+          </div>
+        ))}
+        {devCounts.size === 0 && <small className="muted">No development cards</small>}
+      </div>
+
+      <div className="build" aria-label="Build">
+        {build.map((b) => (
+          <button
+            key={b.tool}
+            className={`build-btn ${tool === b.tool ? 'selected' : ''}`}
+            disabled={!main || !b.ok || !afford(hand, b.cost)}
+            onClick={() => setTool(tool === b.tool ? null : b.tool)}
+          >
+            <span>{b.label}</span>
+            <Cost cost={b.cost} />
+          </button>
+        ))}
+        <button className="build-btn" disabled={!main || !g.devDeckCount || !afford(hand, COST_LIST.devCard)} onClick={() => act({ type: 'buyDevCard' })}>
+          <span>Dev card ({g.devDeckCount})</span>
+          <Cost cost={COST_LIST.devCard} />
+        </button>
+        {seas && (
+          <button
+            className={`build-btn ${tool === 'moveShip' ? 'selected' : ''}`}
+            disabled={!main || g.turn.shipMoved || !legal?.movableShips.length}
+            onClick={() => setTool(tool === 'moveShip' ? null : 'moveShip')}
+          >
+            <span>Move ship</span>
+            <small>{g.turn.shipMoved ? 'used' : '1 per turn'}</small>
+          </button>
+        )}
+      </div>
+
+      {(me.heldHarbors.length > 0 || Object.keys(sc.wonders).length > 0 || sc.corsair) && (
+        <div className="build scenario-actions" aria-label="Scenario actions">
+          {me.heldHarbors.length > 0 && (
+            <button className={`build-btn ${tool === 'harbor' ? 'selected' : ''}`} disabled={!main || !legal?.harborSpots.length} onClick={() => setTool(tool === 'harbor' ? null : 'harbor')}>
+              <span>Place harbor</span>
+              <small>{me.heldHarbors[0] === 'any' ? '3:1' : `2:1 ${RES_ICON[me.heldHarbors[0]]}`}{legal?.harborSpots.length ? '' : ' · no spot yet'}</small>
+            </button>
+          )}
+          {!myWonder &&
+            (Object.keys(sc.wonders) as WonderId[]).filter((w) => !sc.wonders[w]?.owner).map((w) => (
+              <button key={w} className="build-btn" title={WONDERS[w].requirement} disabled={!main || !legal?.claimableWonders.includes(w) || !afford(hand, WONDERS[w].start)} onClick={() => act({ type: 'claimWonder', wonder: w })}>
+                <span>Claim {WONDERS[w].name}</span>
+                <Cost cost={WONDERS[w].start} />
+              </button>
+            ))}
+          {myWonder && (
+            <button className="build-btn" disabled={!main || !legal?.canBuildWonder || !afford(hand, WONDERS[myWonder].level)} onClick={() => act({ type: 'buildWonder' })}>
+              <span>
+                {WONDERS[myWonder].name} level {Math.min(WONDER_LEVELS, sc.wonders[myWonder]!.level + 1)}/{WONDER_LEVELS}
+              </span>
+              <Cost cost={WONDERS[myWonder].level} />
+            </button>
+          )}
+          {sc.corsair && (
+            <button className="build-btn" disabled={!main || !legal?.canAttackFortress} title="Ends your turn" onClick={async () => {
+              if (await useStore.getState().ask('Attack your stronghold? This ends your turn.')) act({ type: 'attackFortress' });
+            }}>
+              <span>Attack stronghold</span>
+              <small>ends turn</small>
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="turn-actions">
+        <div className="dice">
+          {dice ? (
+            <>
+              <Die n={dice[0]} rolling={rolling} />
+              <Die n={dice[1]} rolling={rolling} />
+            </>
+          ) : (
+            <span className="muted small">—</span>
+          )}
+        </div>
+        {myTurn && g.phase === 'roll' && !g.turn.freeRoads ? (
+          <button className="primary big" onClick={() => act({ type: 'rollDice' })}>
+            Roll dice
+          </button>
+        ) : (
+          <>
+            <button disabled={!main} onClick={onTrade}>
+              Trade
+            </button>
+            <button className="primary" disabled={!main} onClick={onEndTurn}>
+              End turn
+            </button>
+          </>
+        )}
+      </div>
+    </footer>
+  );
+}

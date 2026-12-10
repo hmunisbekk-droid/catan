@@ -1,0 +1,22 @@
+{
+  "name": "@hex/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts --port 3001",
+    "start": "tsx src/index.ts",
+    "bots": "tsx scripts/test-bots.ts"
+  },
+  "dependencies": {
+    "@hex/engine": "*",
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.0.0",
+    "socket.io-client": "^4.8.4"
+  }
+}

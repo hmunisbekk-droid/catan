@@ -1,0 +1,16 @@
+{
+  "name": "hex-settlers",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm -w apps/server run dev\" \"npm -w apps/web run dev\"",
+    "build": "npm -w apps/web run build",
+    "start": "npm -w apps/server run start",
+    "test": "npm -w packages/engine run test",
+    "typecheck": "tsc -p packages/engine && tsc -p apps/server && tsc -p apps/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "typescript": "^5.6.0"
+  }
+}

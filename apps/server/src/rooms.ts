@@ -1,0 +1,314 @@
+import { randomBytes, randomUUID, webcrypto } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  COLORS,
+  MODES,
+  baseScenario,
+  applyAction,
+  autoAction,
+  createGame,
+  victoryPoints,
+  waitingOn,
+  type Action,
+  type Color,
+  type GameSettings,
+  type GameState,
+  type Mode,
+  type Rng,
+} from '@hex/engine';
+
+/** Cryptographically secure randomness for dice, shuffles and steals. */
+export const secureRng: Rng = () => {
+  const a = new Uint32Array(1);
+  webcrypto.getRandomValues(a);
+  return a[0] / 2 ** 32;
+};
+
+export interface User {
+  id: string;
+  token: string;
+  name: string;
+  createdAt: number;
+}
+
+export interface Seat {
+  id: string;
+  name: string;
+  color: Color;
+  ready: boolean;
+  connected: boolean;
+  disconnectedAt: number | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  from: string;
+  name: string;
+  text: string;
+  time: number;
+  emote?: boolean;
+}
+
+export interface Room {
+  code: string;
+  hostId: string;
+  settings: GameSettings;
+  isPublic: boolean;
+  status: 'lobby' | 'playing' | 'finished';
+  seats: Seat[];
+  chat: ChatMessage[];
+  game: GameState | null;
+  kicked: string[];
+  createdAt: number;
+  /** Who the game is waiting on, and since when (turn timer / AFK skip). */
+  waitKey: string;
+  waitSince: number;
+  history: { gameId: string; mode: Mode; endedAt: number; winner: string | null; players: { id: string; name: string; vp: number }[] }[];
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = process.env.DATA_DIR ?? join(here, '../../../data');
+const DATA_FILE = join(DATA_DIR, 'state.json');
+
+export const users = new Map<string, User>(); // token -> user
+export const rooms = new Map<string, Room>();
+
+export function load() {
+  if (!existsSync(DATA_FILE)) return;
+  try {
+    const data = JSON.parse(readFileSync(DATA_FILE, 'utf8'));
+    for (const u of data.users ?? []) users.set(u.token, u);
+    for (const r of data.rooms ?? []) {
+      for (const s of r.seats) {
+        s.connected = false;
+        s.disconnectedAt = Date.now();
+      }
+      if (r.game) migrate(r.game);
+      rooms.set(r.code, r);
+    }
+    console.log(`Loaded ${users.size} users and ${rooms.size} rooms from disk.`);
+  } catch (e) {
+    console.error('Could not read saved state', e);
+  }
+}
+
+/** Games saved before scenarios existed get the default scenario state. */
+function migrate(g: GameState) {
+  if (g.scenario) return;
+  g.scenario = { ...baseScenario(), ...(g.mode === 'seas' ? { hasPirate: true, setupRegions: [0], regionBonus: 2 } : {}) };
+  g.board.rev ??= 0;
+  for (const p of g.players) {
+    p.homeRegions ??= [];
+    p.vpTokens ??= 0;
+    p.cloth ??= 0;
+    p.heldHarbors ??= [];
+  }
+}
+
+let saveTimer: NodeJS.Timeout | null = null;
+/** Persist after every action (coalesced within 50 ms) so running games survive a restart. */
+export function save() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${DATA_FILE}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ users: [...users.values()], rooms: [...rooms.values()] }));
+    renameSync(tmp, DATA_FILE);
+  }, 50);
+}
+
+// ------------------------------------------------------------------ users
+
+const BAD_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'nigger', 'faggot', 'asshole', 'dick'];
+export function clean(text: string) {
+  let out = text;
+  for (const w of BAD_WORDS) out = out.replace(new RegExp(w, 'gi'), (m) => '*'.repeat(m.length));
+  return out;
+}
+
+export function validName(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const n = name.trim();
+  if (n.length < 3 || n.length > 16) return null;
+  if (clean(n) !== n) return null;
+  return n;
+}
+
+export function createGuest(name: string): User {
+  const u: User = { id: randomUUID(), token: randomBytes(24).toString('hex'), name, createdAt: Date.now() };
+  users.set(u.token, u);
+  save();
+  return u;
+}
+
+// ------------------------------------------------------------------ rooms
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode() {
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 6; i++) c += CODE_CHARS[Math.floor(secureRng() * CODE_CHARS.length)];
+    if (!rooms.has(c)) return c;
+  }
+}
+
+export const DEFAULT_SETTINGS: GameSettings = { mode: 'base', tokenMethod: 'random', separatePhases: false, turnTimer: 0 };
+
+export function sanitizeSettings(input: Partial<GameSettings> | undefined, base: GameSettings): GameSettings {
+  const s = { ...base };
+  if (!input) return s;
+  if (MODES.some((m) => m.id === input.mode)) s.mode = input.mode as GameSettings['mode'];
+  if (input.tokenMethod === 'alphabetical' || input.tokenMethod === 'random') s.tokenMethod = input.tokenMethod;
+  if (typeof input.separatePhases === 'boolean') s.separatePhases = input.separatePhases;
+  if ([0, 60, 90, 120].includes(input.turnTimer as number)) s.turnTimer = input.turnTimer as GameSettings['turnTimer'];
+  return s;
+}
+
+export function createRoom(host: User, settings?: Partial<GameSettings>, isPublic = false): Room {
+  const room: Room = {
+    code: newCode(),
+    hostId: host.id,
+    settings: sanitizeSettings(settings, DEFAULT_SETTINGS),
+    isPublic,
+    status: 'lobby',
+    seats: [],
+    chat: [],
+    game: null,
+    kicked: [],
+    createdAt: Date.now(),
+    waitKey: '',
+    waitSince: Date.now(),
+    history: [],
+  };
+  rooms.set(room.code, room);
+  save();
+  return room;
+}
+
+export function seatUser(room: Room, user: User): Seat | null {
+  const existing = room.seats.find((s) => s.id === user.id);
+  if (existing) return existing;
+  if (room.status !== 'lobby' || room.seats.length >= 4 || room.kicked.includes(user.id)) return null;
+  const used = new Set(room.seats.map((s) => s.color));
+  const seat: Seat = {
+    id: user.id,
+    name: uniqueName(room, user.name),
+    color: COLORS.find((c) => !used.has(c))!,
+    ready: false,
+    connected: true,
+    disconnectedAt: null,
+  };
+  room.seats.push(seat);
+  return seat;
+}
+
+function uniqueName(room: Room, name: string) {
+  let n = name;
+  let i = 2;
+  while (room.seats.some((s) => s.name.toLowerCase() === n.toLowerCase())) n = `${name.slice(0, 14)}${i++}`;
+  return n;
+}
+
+export function leaveRoom(room: Room, userId: string) {
+  if (room.status !== 'lobby') return;
+  room.seats = room.seats.filter((s) => s.id !== userId);
+  if (room.hostId === userId && room.seats.length) room.hostId = room.seats[0].id;
+}
+
+export function startGame(room: Room) {
+  const n = room.seats.length;
+  if (n < 3 || n > 4) throw new Error('Need 3 or 4 players');
+  if (!room.seats.every((s) => s.ready)) throw new Error('Everyone must be ready');
+  room.game = createGame({
+    id: randomUUID(),
+    players: room.seats.map((s) => ({ id: s.id, name: s.name, color: s.color })),
+    settings: room.settings,
+    rng: secureRng,
+  });
+  room.status = 'playing';
+  touchWait(room, true);
+}
+
+export function act(room: Room, pid: string, action: Action) {
+  if (!room.game) throw new Error('No game running');
+  room.game = applyAction(room.game, pid, action, secureRng);
+  afterAction(room);
+}
+
+function afterAction(room: Room) {
+  const g = room.game!;
+  touchWait(room);
+  if (g.phase === 'ended' && room.status === 'playing') {
+    room.status = 'finished';
+    room.history.push({
+      gameId: g.id,
+      mode: g.mode,
+      endedAt: Date.now(),
+      winner: g.winner,
+      players: g.players.map((p) => ({ id: p.id, name: p.name, vp: victoryPoints(g, p.id) })),
+    });
+  }
+  save();
+}
+
+function currentWaitKey(g: GameState) {
+  return `${g.phase}:${g.turn.number}:${g.turn.active}:${g.setup?.index ?? ''}:${waitingOn(g).join(',')}`;
+}
+
+function touchWait(room: Room, force = false) {
+  if (!room.game) return;
+  const key = currentWaitKey(room.game);
+  if (force || key !== room.waitKey) {
+    room.waitKey = key;
+    room.waitSince = Date.now();
+  }
+}
+
+export const AFK_SKIP_MS = 60_000;
+
+/** When the current wait ends automatically (turn timer, or a disconnected player). */
+export function deadline(room: Room): number | null {
+  const g = room.game;
+  if (!g || room.status !== 'playing') return null;
+  const times: number[] = [];
+  if (room.settings.turnTimer) times.push(room.waitSince + room.settings.turnTimer * 1000);
+  for (const pid of waitingOn(g)) {
+    const seat = room.seats.find((s) => s.id === pid);
+    if (seat && !seat.connected) times.push(Math.max(room.waitSince, seat.disconnectedAt ?? 0) + AFK_SKIP_MS);
+  }
+  return times.length ? Math.min(...times) : null;
+}
+
+/** Called every second: makes random required choices when time runs out. */
+export function tick(room: Room): boolean {
+  const d = deadline(room);
+  if (d === null || Date.now() < d) return false;
+  const g = room.game!;
+  const auto = autoAction(g, secureRng);
+  if (!auto) return false;
+  try {
+    room.game = applyAction(g, auto.pid, auto.action, secureRng);
+    room.game.log.push({ n: room.game.log.length, text: `⏱ Time ran out — automatic move for ${g.players.find((p) => p.id === auto.pid)?.name}.` });
+  } catch (e) {
+    console.error('auto action failed', e);
+    return false;
+  }
+  afterAction(room);
+  return true;
+}
+
+export function roomInfo(room: Room) {
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    settings: room.settings,
+    isPublic: room.isPublic,
+    status: room.status,
+    seats: room.seats,
+    deadline: deadline(room),
+    history: room.history,
+  };
+}

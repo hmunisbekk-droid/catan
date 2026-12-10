@@ -1,0 +1,95 @@
+# Hex Settlers
+
+A real-time, browser-based hex settlement-and-trading game for 3–4 players, built from
+`Catan web game technical specification`. It uses an original name and original art, as
+section 15 of the spec recommends.
+
+## Run it
+
+```bash
+npm install
+npm run dev          # API on :3001, web client on http://localhost:5173
+```
+
+Production:
+
+```bash
+npm run build        # builds apps/web/dist
+npm start            # one server on :3001 (PORT env) serving the API, sockets and client
+```
+
+Engine tests (rules, privacy, random full games):
+
+```bash
+npm test
+```
+
+### Try a game alone (test-only bots)
+
+The spec rules AI players out of the game itself. `scripts/test-bots.ts` is a **test helper**
+that plays random legal moves so you can fill a room locally:
+
+```bash
+npm -w apps/server run bots -- ABC123 2      # 2 bots join your room ABC123
+npm -w apps/server run bots -- new:seas 3    # 3 bots play High Seas; open the printed ?spectate link
+npm -w apps/server run bots -- new:fog 4     # any mode id: base seas isles fog sands tribe weavers corsairs wonders uncharted
+```
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `packages/engine` | Pure TypeScript rules engine, shared by server and client: board generation, geometry (axial coords, stable corner/edge ids), action validation, state transitions, filtered per-player views, legal-move lists, timeout auto-moves. No I/O. |
+| `apps/server` | Express + Socket.IO. Guest sessions, rooms (code + invite link), public list and quick-match, lobby (colors, ready, host options, kick), server-authoritative actions with version checks, crypto-secure RNG, chat with rate limit and profanity filter, spectators, reconnect, turn timer, 60 s AFK skip, per-account game history, minimal admin API (`ADMIN_TOKEN`). State is saved to `data/state.json` after every action and survives restarts. |
+| `apps/web` | React + Vite + Zustand. Home, Lobby (with map preview), Game, Results and Rules screens. SVG board with zoom, pan and pinch; highlights only legal spots; keyboard shortcuts (R, E, T, B, Esc); responsive down to 360 px. |
+
+## Rules implemented
+
+**Classic (base game, 10 VP):** variable set-up (shuffled terrain and harbors; number tokens
+alphabetical-spiral or fully random with no adjacent 6/8), dice roll for the first player,
+snake set-up with resources from the second settlement, production with the bank-shortage
+rule, 7s with discards, robber and steal, combined or separate trade/build phases, domestic
+trades (offer, accept, decline, counter, confirm; no gifts or like-for-like), harbor rates
+of 4:1, 3:1 and 2:1, all 25 development cards with play timing, Longest Road (including
+breaks and ties) and Largest Army, piece limits, and wins counted only on your own turn,
+including hidden VP cards.
+
+**High Seas (sea rules, 13 VP):** ships (connect to ships or buildings, never directly to
+roads; one piece per edge), moving one ship per turn (open end, not built this turn), the
+pirate (blocks ships, steals from ships), choosing robber or pirate on a 7 or Knight, gold
+fields with choice plus the shortage rule, Longest Route (roads and ships join only at your
+own building), road-or-ship set-up and Road Building, and +2 VP for your first settlement
+on each outer island.
+
+**Scenarios (4.15–4.21).** Each one is a map generator plus rule flags in
+`packages/engine/src/scenarios.ts`. Names and maps are original: a new map is generated for
+every game rather than copying the rulebook layouts. All of them use the sea rules unless
+noted.
+
+| Mode | VP | What's different |
+| --- | --- | --- |
+| Scattered Isles | 13 | Four equal islands. The islands you start on are your home; +2 VP per other island. Forest and pasture never get 2/3/11/12. The robber starts on the 12. |
+| Fog Banks | 12 | The east is fog. A road or ship touching fog reveals it from a hidden stack; revealed land gets a random number and pays 1 resource (gold: your choice). |
+| Across the Sands | 14 | A desert strip cuts off the far end of the home island; +2 VP for the region beyond and each small island. |
+| The Lost Coast | 13 | Settle only next to numbered hexes (robber likewise). Ships pick up VP tokens, face-down development cards and harbors you place by your own coastal settlement. |
+| Weavers' Villages | 14 | 3 set-up settlements. Reaching a village gives cloth, and its number pays more; 2 cloth = 1 VP. No Longest Route; locked ships; pirate needs a village relation and can steal cloth. Also ends when 5 villages are empty. |
+| Corsair Strongholds | 10 | No robber, Longest Route or Largest Army. A pirate fleet circles the island and attacks. Knights make warships. Ships sail one line to your landing spot, then you attack your stronghold. Win = stronghold + 10 VP. |
+| Grand Works | 10 | Claim one of five wonders when you meet its requirement, then build 4 levels. Finish first, or have 10 VP and the highest wonder. |
+| Uncharted | 12 | Random islands, terrain, numbers and harbors; your start islands are home; +1 VP elsewhere. |
+
+Judgment calls, worth checking against your rulebook:
+- **Grand Works costs:** the wonder costs are placeholders I invented. They are listed on the
+  Rules page and in `WONDERS`.
+- **Uncharted harbors:** harbors are placed at random; players do not place them.
+- **Corsair Strongholds:** strongholds are one-hex islets with 3 lairs each.
+
+## Not built yet (vs. the spec)
+
+- **Rulebook scenario maps:** the printed maps are not reproduced (copyright). Every
+  scenario uses its own generated map instead (see above).
+- **Beginner fixed map:** for the same reason, only variable set-up is offered.
+- **Accounts:** email/Google accounts, PostgreSQL, Redis and the multi-instance pub/sub.
+  Today there are guests only, with JSON-file persistence on a single instance.
+- **Admin:** no admin UI and no bans (a minimal REST API exists).
+- **Process items:** the 5-minute "vote to wait / end" after a disconnect, i18n files,
+  Playwright/k6 tests and CI.

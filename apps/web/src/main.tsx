@@ -1,0 +1,30 @@
+import { StrictMode, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Home } from './components/Home';
+import { RoomPage } from './components/RoomPage';
+import { Rules } from './components/Rules';
+import { ConfirmModal, Toasts } from './components/Toasts';
+import './styles.css';
+
+function App() {
+  const [path, setPath] = useState(location.pathname);
+  useEffect(() => {
+    const on = () => setPath(location.pathname);
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, []);
+  const room = path.match(/^\/room\/([A-Za-z0-9]{6})/);
+  return (
+    <>
+      {room ? <RoomPage code={room[1].toUpperCase()} spectate={location.search.includes('spectate')} /> : path === '/rules' ? <Rules /> : <Home />}
+      <Toasts />
+      <ConfirmModal />
+    </>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
