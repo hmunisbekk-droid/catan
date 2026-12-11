@@ -15,6 +15,7 @@ import {
   type GameSettings,
   type GameState,
   type Hand,
+  type LogFx,
   type PlayerState,
   type Resource,
   type Rng,
@@ -33,9 +34,12 @@ export const player = (s: GameState, id: string): PlayerState =>
 
 const name = (s: GameState, id: string) => player(s, id).name;
 
-function log(s: GameState, text: string, priv?: Record<string, string>) {
-  s.log.push({ n: s.log.length, text, ...(priv ? { private: priv } : {}) });
+function log(s: GameState, text: string, priv?: Record<string, string> | null, fx?: LogFx) {
+  s.log.push({ n: s.log.length, text, ...(priv ? { private: priv } : {}), ...(fx ? { fx } : {}) });
 }
+
+/** Only the resources actually in a hand, for compact event data. */
+const nonZero = (h: Partial<Hand>): Partial<Hand> => Object.fromEntries(Object.entries(h).filter(([, n]) => n)) as Partial<Hand>;
 
 const canAfford = (h: Hand, cost: Partial<Hand>) => RESOURCES.every((r) => h[r] >= (cost[r] ?? 0));
 
@@ -488,8 +492,8 @@ function updateLongest(s: GameState) {
   const next = max >= 5 && leaders.length === 1 ? leaders[0] : null;
   if (next !== holder) {
     s.longest.holder = next;
-    if (next) log(s, `${name(s, next)} takes ${label} (${max}).`);
-    else log(s, `${label} is set aside.`);
+    if (next) log(s, `${name(s, next)} takes ${label} (${max}).`, null, { k: 'award', pid: next });
+    else log(s, `${label} is set aside.`, null, { k: 'award', pid: null });
   }
 }
 
@@ -499,7 +503,7 @@ function updateArmy(s: GameState, pid: string) {
   if (s.scenario.noArmy || p.knightsPlayed < 3 || h === pid) return;
   if (!h || p.knightsPlayed > player(s, h).knightsPlayed) {
     s.largestArmy.holder = pid;
-    log(s, `${p.name} takes Largest Army (${p.knightsPlayed} knights).`);
+    log(s, `${p.name} takes Largest Army (${p.knightsPlayed} knights).`, null, { k: 'award', pid: p.id });
   }
 }
 
@@ -532,7 +536,7 @@ function endGame(s: GameState, pid: string, why: string) {
   s.winner = pid;
   s.phase = 'ended';
   s.tradeOffers = [];
-  log(s, `🏆 ${name(s, pid)} wins${why}!`);
+  log(s, `🏆 ${name(s, pid)} wins${why}!`, null, { k: 'win', pid });
 }
 
 /** The scenario's own winning condition, checked at any point in the active player's turn. */
@@ -581,7 +585,7 @@ function distribute(s: GameState, owed: Record<string, Hand>) {
       (gains[pid] ??= emptyHand())[r] += owed[pid][r];
     }
   }
-  for (const [pid, h] of Object.entries(gains)) log(s, `${name(s, pid)} receives ${fmtHand(h)}.`);
+  for (const [pid, h] of Object.entries(gains)) log(s, `${name(s, pid)} receives ${fmtHand(h)}.`, null, { k: 'gain', pid, hand: nonZero(h) });
   s.lastProduction = { n: s.log.length, gains };
 }
 
@@ -651,7 +655,7 @@ function doSteal(s: GameState, victim: string, rng: Rng, take: 'resource' | 'clo
     if (v.cloth > 0) {
       v.cloth--;
       thief.cloth++;
-      log(s, `${thief.name} steals 1 cloth from ${v.name}.`);
+      log(s, `${thief.name} steals 1 cloth from ${v.name}.`, null, { k: 'steal', from: v.id, to: thief.id, res: 'cloth' });
     }
     return;
   }
@@ -663,7 +667,7 @@ function doSteal(s: GameState, victim: string, rng: Rng, take: 'resource' | 'clo
     log(s, `${thief.name} steals a card from ${v.name}.`, {
       [thief.id]: `You steal 1 ${r} from ${v.name}.`,
       [v.id]: `${thief.name} steals 1 ${r} from you.`,
-    });
+    }, { k: 'steal', from: v.id, to: thief.id, res: r });
   }
 }
 
@@ -953,7 +957,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       s.buildings[action.corner] = { owner: pid, type: 'settlement' };
       p.piecesLeft.settlements--;
       s.turn.built = true;
-      log(s, `${p.name} builds a settlement.`);
+      log(s, `${p.name} builds a settlement.`, null, { k: 'build', pid, what: 'settlement' });
       islandBonus(s, pid, action.corner);
       updateLongest(s);
       break;
@@ -984,7 +988,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       else pay(s, p, ship ? COSTS.ship : COSTS.road);
       place(s, pid, action.edge, ship);
       s.turn.built = true;
-      log(s, `${p.name} builds a ${what}${free ? ' (Road Building)' : ''}.`);
+      log(s, `${p.name} builds a ${what}${free ? ' (Road Building)' : ''}.`, null, { k: 'build', pid, what });
       pieceArrived(s, pid, action.edge, ship, false);
       updateLongest(s);
       break;
@@ -1016,7 +1020,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       p.piecesLeft.cities--;
       p.piecesLeft.settlements++;
       s.turn.built = true;
-      log(s, `${p.name} builds a city.`);
+      log(s, `${p.name} builds a city.`, null, { k: 'build', pid, what: 'city' });
       break;
     }
 
@@ -1030,7 +1034,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       s.turn.rolled = true;
       s.turn.freeRoads = 0;
       s.stats.dice[sum]++;
-      log(s, `${p.name} rolls ${d[0]} + ${d[1]} = ${sum}.`);
+      log(s, `${p.name} rolls ${d[0]} + ${d[1]} = ${sum}.`, null, { k: 'roll', pid, dice: [d[0], d[1]] });
       s.lastProduction = null;
       pirateFleet(s, d, rng);
       if (sum === 7) {
@@ -1056,7 +1060,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       if (!canAfford(p.hand, action.cards)) fail('INSUFFICIENT_RESOURCES', 'You do not have those cards');
       pay(s, p, action.cards);
       delete s.pendingDiscards[pid];
-      log(s, `${p.name} discards ${need} cards.`, { [pid]: `You discard ${fmtHand(action.cards)}.` });
+      log(s, `${p.name} discards ${need} cards.`, { [pid]: `You discard ${fmtHand(action.cards)}.` }, { k: 'discard', pid, count: need });
       if (!Object.keys(s.pendingDiscards).length) startRobber(s, s.robber?.returnTo ?? 'main');
       break;
     }
@@ -1085,7 +1089,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       if (!kind) fail('ILLEGAL_POSITION', 'The robber must move to another hex');
       if (kind === 'robber') s.board.robberHex = action.hex;
       else s.board.pirateHex = action.hex;
-      log(s, `${p.name} moves the ${kind}.`);
+      log(s, `${p.name} moves the ${kind}.`, null, { k: 'robber', pid, hex: action.hex, piece: kind! });
       const cands = stealCandidates(s, action.hex, kind!);
       const clothChoice = kind === 'pirate' && cands.some((c) => player(s, c).cloth > 0);
       if (cands.length === 0) finishRobber(s);
@@ -1117,7 +1121,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       const card = s.devDeck.pop()!;
       p.devCards.push({ type: card, boughtOnTurn: s.turn.number });
       s.turn.built = true;
-      log(s, `${p.name} buys a development card.`, { [pid]: `You buy: ${DEV_NAMES[card]}.` });
+      log(s, `${p.name} buys a development card.`, { [pid]: `You buy: ${DEV_NAMES[card]}.` }, { k: 'devBuy', pid });
       break;
     }
     case 'playDevCard': {
@@ -1136,10 +1140,10 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
             const ship = shipsByDistance(s, geo, pid, starts).find((e) => !s.ships[e].warship);
             if (!ship) fail('INVALID', 'You have no ship to turn into a warship');
             s.ships[ship!].warship = true;
-            log(s, `${p.name} plays a Knight: a ship becomes a warship.`);
+            log(s, `${p.name} plays a Knight: a ship becomes a warship.`, null, { k: 'devPlay', pid, card: 'knight' });
             break;
           }
-          log(s, `${p.name} plays a Knight.`);
+          log(s, `${p.name} plays a Knight.`, null, { k: 'devPlay', pid, card: 'knight' });
           updateArmy(s, pid);
           startRobber(s, phaseNow);
           break;
@@ -1147,7 +1151,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
           const pieces = p.piecesLeft.roads + p.piecesLeft.ships;
           if (!pieces) fail('NO_PIECES', 'No roads or ships left');
           s.turn.freeRoads = Math.min(2, pieces);
-          log(s, `${p.name} plays Road Building.`);
+          log(s, `${p.name} plays Road Building.`, null, { k: 'devPlay', pid, card: 'roadBuilding' });
           break;
         }
         case 'yearOfPlenty': {
@@ -1157,20 +1161,22 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
           for (const r of rs) want[r]++;
           if (!RESOURCES.every((r) => s.bank[r] >= want[r])) fail('INSUFFICIENT_RESOURCES', 'The bank does not have those');
           for (const r of rs) giveFromBank(s, p, r, 1);
-          log(s, `${p.name} plays Year of Plenty and takes ${fmtHand(want)}.`);
+          log(s, `${p.name} plays Year of Plenty and takes ${fmtHand(want)}.`, null, { k: 'plenty', pid, hand: nonZero(want) });
           break;
         }
         case 'monopoly': {
           const r = action.resource;
           if (!r || !RESOURCES.includes(r)) fail('INVALID', 'Name a resource');
           let total = 0;
+          const from: Record<string, number> = {};
           for (const o of s.players) {
             if (o.id === pid) continue;
+            if (o.hand[r!]) from[o.id] = o.hand[r!];
             total += o.hand[r!];
             p.hand[r!] += o.hand[r!];
             o.hand[r!] = 0;
           }
-          log(s, `${p.name} plays Monopoly on ${r} and collects ${total}.`);
+          log(s, `${p.name} plays Monopoly on ${r} and collects ${total}.`, null, { k: 'monopoly', pid, res: r!, from });
           break;
         }
         default:
@@ -1270,7 +1276,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
         responses: {}, counterTo: null,
       };
       s.tradeOffers.push(offer);
-      log(s, `${p.name} offers ${fmtHand(offer.give)} for ${fmtHand(offer.receive)}.`);
+      log(s, `${p.name} offers ${fmtHand(offer.give)} for ${fmtHand(offer.receive)}.`, null, { k: 'offer', pid });
       break;
     }
     case 'respondTrade': {
@@ -1334,7 +1340,7 @@ export function applyAction(state: GameState, pid: string, action: Action, rng: 
       s.bank[give] += rate;
       s.bank[receive]--;
       p.hand[receive]++;
-      log(s, `${p.name} trades ${rate} ${give} with the bank for 1 ${receive}.`);
+      log(s, `${p.name} trades ${rate} ${give} with the bank for 1 ${receive}.`, null, { k: 'bank', pid, give, rate, get: receive });
       break;
     }
 
@@ -1375,7 +1381,7 @@ function nextTurn(s: GameState, pid: string, now: number) {
     shipMoved: false, freeRoads: 0, built: false, startedAt: now,
   };
   s.phase = 'roll';
-  log(s, `${next.name}'s turn.`);
+  log(s, `${next.name}'s turn.`, null, { k: 'turn', pid: next.id });
 }
 
 function place(s: GameState, pid: string, edge: string, ship: boolean) {
@@ -1403,7 +1409,7 @@ function executeTrade(s: GameState, a: string, b: string, aGives: Hand, aGets: H
     pa.hand[r] += aGets[r] - aGives[r];
     pb.hand[r] += aGives[r] - aGets[r];
   }
-  log(s, `${pa.name} and ${pb.name} trade: ${fmtHand(aGives)} for ${fmtHand(aGets)}.`);
+  log(s, `${pa.name} and ${pb.name} trade: ${fmtHand(aGives)} for ${fmtHand(aGets)}.`, null, { k: 'trade', a, b, aGives: nonZero(aGives), aGets: nonZero(aGets) });
 }
 
 export const DEV_NAMES: Record<DevCard, string> = {

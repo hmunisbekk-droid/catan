@@ -36,4 +36,14 @@ export const COST_LIST = {
   devCard: { ore: 1, wool: 1, grain: 1 },
 } as const;
 
-export const EMOTES = ['Good luck!', 'Nice!', 'Anyone have ore?', 'Need wood!', 'Thanks!', 'GG'];
+export const EMOTES = [
+  { icon: '🍀', text: 'Good luck!' },
+  { icon: '👏', text: 'Nice!' },
+  { icon: '🪨', text: 'Anyone have ore?' },
+  { icon: '🪵', text: 'Need wood!' },
+  { icon: '🙏', text: 'Thanks!' },
+  { icon: '🤝', text: 'GG' },
+];
+
+/** One-tap reactions, shown large in the chat. */
+export const REACTIONS = ['👍', '😂', '😮', '😡', '🎉', '🦹'];

@@ -5,7 +5,8 @@ import { useStore } from '../store';
 import { BoardSvg, type Highlights } from './Board';
 import { Players } from './Players';
 import { HandBar, type Tool } from './Hand';
-import { SidePanel } from './Chat';
+import { SidePanel, useUnreadChat } from './Chat';
+import { FxLayer } from './Fx';
 import { Dialogs } from './Dialogs';
 import { TradePanel } from './Trade';
 import { Results } from './Results';
@@ -44,6 +45,8 @@ export function Game({ onExit }: { onExit: () => void }) {
   const [edgeChoice, setEdgeChoice] = useState<string | null>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
+  const [sideTab, setSideTab] = useState<'log' | 'chat'>('log');
+  const unread = useUnreadChat(sideOpen && sideTab === 'chat');
   const [now, setNow] = useState(Date.now());
   const g = game!;
   const me = g.me;
@@ -174,8 +177,9 @@ export function Game({ onExit }: { onExit: () => void }) {
         </div>
         <div className="row gap">
           <SettingsMenu />
-          <button className="show-mobile" onClick={() => setSideOpen((o) => !o)}>
-            Log & chat
+          <button className="show-mobile side-toggle" onClick={() => setSideOpen((o) => !o)} aria-label={`Log and chat${unread ? `, ${unread} unread` : ''}`}>
+            <span aria-hidden>📜💬</span>
+            {unread > 0 && <span className="badge-count">{unread}</span>}
           </button>
           <button onClick={onExit}>Leave</button>
         </div>
@@ -225,8 +229,9 @@ export function Game({ onExit }: { onExit: () => void }) {
         )}
       </div>
       <HandBar game={g} tool={tool} setTool={(t) => (setTool(t), setSelectedShip(null))} onTrade={() => setTradeOpen(true)} onEndTurn={endTurn} />
+      <FxLayer game={g} />
       <aside className={`side ${sideOpen ? 'open' : ''}`}>
-        <SidePanel game={g} onClose={() => setSideOpen(false)} />
+        <SidePanel game={g} onClose={() => setSideOpen(false)} onTab={setSideTab} />
       </aside>
       {tradeOpen && <TradePanel game={g} onClose={() => setTradeOpen(false)} />}
       {!tradeOpen && me && g.tradeOffers.some((o) => o.to.includes(me) && !o.responses[me]) && (

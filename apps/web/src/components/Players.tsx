@@ -15,7 +15,7 @@ export function Players({ game }: { game: GameView }) {
         const online = seat?.connected ?? true;
         const waiting = game.pendingDiscards[p.id] !== undefined || game.pendingGold[p.id] !== undefined;
         return (
-          <div key={p.id} className={`player ${active ? 'active' : ''} ${p.id === game.me ? 'me' : ''}`} style={{ borderColor: c.fill }}>
+          <div key={p.id} data-pid={p.id} className={`player ${active ? 'active' : ''} ${p.id === game.me ? 'me' : ''}`} style={{ borderColor: c.fill }}>
             <div className="player-head">
               <span className="swatch" style={{ background: c.fill, borderColor: c.stroke }} aria-label={p.color} />
               <b className="pname">{p.name}</b>

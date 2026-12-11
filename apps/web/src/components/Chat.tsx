@@ -1,10 +1,109 @@
-import { useEffect, useRef, useState } from 'react';
-import type { GameView } from '@hex/engine';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { RESOURCES, type GameView, type LogFx, type Resource } from '@hex/engine';
 import { useStore } from '../store';
-import { EMOTES } from '../ui';
+import { getSession } from '../api';
+import { EMOTES, PLAYER_COLOR, REACTIONS, RES_LABEL } from '../ui';
+import { ResIcon } from '../art';
+
+type LogLineData = GameView['log'][number];
+
+const BUILD_ICON = { road: '🛤️', ship: '⛵', settlement: '🏠', city: '🏰' } as const;
+
+/** One icon per kind of event, so the log can be scanned at a glance. */
+function logIcon(l: LogLineData): string {
+  const fx: LogFx | undefined = l.fx;
+  if (fx) {
+    switch (fx.k) {
+      case 'roll': return '🎲';
+      case 'gain': return '🃏';
+      case 'steal': return '🦹';
+      case 'discard': return '🗑️';
+      case 'robber': return fx.piece === 'pirate' ? '🏴‍☠️' : '🦹';
+      case 'build': return BUILD_ICON[fx.what];
+      case 'devBuy': return '📜';
+      case 'devPlay': return fx.card === 'knight' ? '⚔️' : '📜';
+      case 'plenty': return '🎁';
+      case 'monopoly': return '💰';
+      case 'bank': return '🏦';
+      case 'trade': return '🤝';
+      case 'offer': return '📣';
+      case 'turn': return '▶️';
+      case 'award': return '🏅';
+      case 'win': return '🏆';
+    }
+  }
+  const t = l.text;
+  if (/cloth/.test(t)) return '🧵';
+  if (/pirate/i.test(t)) return '🏴‍☠️';
+  if (/must discard/.test(t)) return '🗑️';
+  if (/discovers|reveals|finds/.test(t)) return '🧭';
+  if (/harbor/.test(t)) return '⚓';
+  if (/places a settlement/.test(t)) return '🏠';
+  if (/places a (road|ship)/.test(t)) return /ship/.test(t) ? '⛵' : '🛤️';
+  if (/rolls/.test(t)) return '🎲';
+  if (/accepts|declines|counters/.test(t)) return '🤝';
+  if (/gold/.test(t)) return '💰';
+  if (/stronghold|lair/.test(t)) return '🏯';
+  if (/level|starts the/.test(t)) return '🏛️';
+  if (/moves a ship/.test(t)) return '⛵';
+  return '•';
+}
+
+const DIE_FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A log line with player names in their colours, resources as icons and dice as faces. */
+function RichText({ text, game }: { text: string; game: GameView }) {
+  const names = [...game.players].sort((a, b) => b.name.length - a.name.length);
+  const parts = [
+    names.length ? `(${names.map((p) => escapeRe(p.name)).join('|')})` : null,
+    `(\\d+) (${RESOURCES.join('|')})\\b`,
+    `\\bon (${RESOURCES.join('|')})\\b`,
+    `rolls (\\d) \\+ (\\d) = (\\d+)`,
+  ].filter(Boolean);
+  const re = new RegExp(parts.join('|'), 'g');
+  const out: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  const clean = text.replace(/^🏆\s*/, '');
+  while ((m = re.exec(clean))) {
+    out.push(clean.slice(last, m.index));
+    const [whole] = m;
+    const k = out.length;
+    const g = names.length ? 1 : 0;
+    if (g && m[1]) {
+      const p = names.find((x) => x.name === m![1])!;
+      out.push(<b key={k} className="log-name" style={{ '--pc': PLAYER_COLOR[p.color].fill } as React.CSSProperties}>{p.name}</b>);
+    } else if (m[g + 1]) {
+      const r = m[g + 2] as Resource;
+      out.push(<span key={k} className="log-res" title={`${m[g + 1]} ${RES_LABEL[r]}`}>{m[g + 1]}<ResIcon r={r} size="1.15em" title={RES_LABEL[r]} /></span>);
+    } else if (m[g + 3]) {
+      const r = m[g + 3] as Resource;
+      out.push(<span key={k}>on <ResIcon r={r} size="1.15em" title={RES_LABEL[r]} /></span>);
+    } else if (m[g + 4]) {
+      out.push(<span key={k}>rolls <span className="log-dice" role="img" title={`${m[g + 4]} + ${m[g + 5]}`} aria-label={`${m[g + 4]} and ${m[g + 5]}, total`}>{DIE_FACE[+m[g + 4]]}{DIE_FACE[+m[g + 5]]}</span> <b>{m[g + 6]}</b></span>);
+    } else out.push(whole);
+    last = m.index + whole.length;
+  }
+  out.push(clean.slice(last));
+  return <>{out}</>;
+}
+
+export function LogLine({ line, game }: { line: LogLineData; game: GameView }) {
+  const fx = line.fx;
+  const steal = fx?.k === 'steal' && (fx.from === game.me || fx.to === game.me) ? (fx.from === game.me ? 'bad' : 'good') : '';
+  const seven = fx?.k === 'roll' && fx.dice[0] + fx.dice[1] === 7 ? 'bad' : '';
+  return (
+    <div className={`log-line ${fx?.k ?? ''} ${steal || seven}`}>
+      <span className="log-icon" aria-hidden>{logIcon(line)}</span>
+      <span className="log-text"><RichText text={line.text} game={game} /></span>
+    </div>
+  );
+}
 
 export function ChatPanel() {
   const { chat, emit, muted, toggleMute, room } = useStore();
+  const myId = getSession()?.id;
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -21,16 +120,21 @@ export function ChatPanel() {
         {chat
           .filter((m) => !muted.includes(m.from))
           .map((m) => (
-            <div key={m.id} className={`chat-msg ${m.emote ? 'emote' : ''}`}>
-              <b>{m.name}:</b> {m.text}
-            </div>
+            <ChatLine key={m.id} m={m} mine={m.from === myId} />
           ))}
         {chat.length === 0 && <div className="muted small">No messages yet.</div>}
       </div>
+      <div className="reactions" aria-label="Quick reactions">
+        {REACTIONS.map((e) => (
+          <button key={e} className="reaction" onClick={() => send(e, true)} aria-label={`Send ${e}`}>
+            {e}
+          </button>
+        ))}
+      </div>
       <div className="emotes">
         {EMOTES.map((e) => (
-          <button key={e} className="chip" onClick={() => send(e, true)}>
-            {e}
+          <button key={e.text} className="chip" onClick={() => send(`${e.icon} ${e.text}`, true)}>
+            <span aria-hidden>{e.icon}</span> {e.text}
           </button>
         ))}
       </div>
@@ -42,11 +146,11 @@ export function ChatPanel() {
         }}
       >
         <input value={text} maxLength={200} placeholder="Message" onChange={(e) => setText(e.target.value)} aria-label="Chat message" />
-        <button>Send</button>
+        <button className="send" aria-label="Send message" title="Send">➤</button>
       </form>
       {room && room.seats.length > 1 && (
         <details className="small">
-          <summary>Mute players</summary>
+          <summary>🔇 Mute players</summary>
           {room.seats.map((s) => (
             <label key={s.id} className="small" style={{ display: 'block' }}>
               <input type="checkbox" checked={muted.includes(s.id)} onChange={() => toggleMute(s.id)} /> {s.name}
@@ -58,8 +162,38 @@ export function ChatPanel() {
   );
 }
 
-export function SidePanel({ game, onClose }: { game: GameView; onClose: () => void }) {
-  const [tab, setTab] = useState<'log' | 'chat'>('log');
+function ChatLine({ m, mine }: { m: ReturnType<typeof useStore.getState>['chat'][number]; mine: boolean }) {
+  const seat = useStore((s) => s.room?.seats.find((x) => x.id === m.from));
+  const c = seat ? PLAYER_COLOR[seat.color] : null;
+  const onlyEmoji = m.emote && REACTIONS.includes(m.text);
+  return (
+    <div className={`chat-msg ${m.emote ? 'emote' : ''} ${mine ? 'mine' : ''} ${onlyEmoji ? 'big' : ''}`}>
+      <span className="chat-avatar" style={c ? { background: c.fill, borderColor: c.stroke, color: c.text } : undefined} aria-hidden>
+        {seat?.bot ? '🤖' : seat ? m.name.slice(0, 1).toUpperCase() : '👁'}
+      </span>
+      <span className="chat-body">
+        <b className="chat-name">{m.name}</b>
+        <span className="chat-text">{m.text}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Chat messages arrived since the chat tab was last open (yours don't count). */
+export function useUnreadChat(open: boolean) {
+  const { chat, muted } = useStore();
+  const myId = getSession()?.id;
+  const [read, setRead] = useState(chat.length);
+  useEffect(() => {
+    if (open) setRead(chat.length);
+  }, [open, chat.length]);
+  return chat.slice(read).filter((m) => m.from !== myId && !muted.includes(m.from)).length;
+}
+
+export function SidePanel({ game, onClose, onTab }: { game: GameView; onClose: () => void; onTab?: (t: 'log' | 'chat') => void }) {
+  const [tab, setTabState] = useState<'log' | 'chat'>('log');
+  const setTab = (t: 'log' | 'chat') => (setTabState(t), onTab?.(t));
+  const unread = useUnreadChat(tab === 'chat');
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
@@ -68,10 +202,11 @@ export function SidePanel({ game, onClose }: { game: GameView; onClose: () => vo
     <div className="side-inner">
       <div className="tabs">
         <button className={tab === 'log' ? 'selected' : ''} onClick={() => setTab('log')}>
-          Game log
+          <span aria-hidden>📜</span> Game log
         </button>
         <button className={tab === 'chat' ? 'selected' : ''} onClick={() => setTab('chat')}>
-          Chat
+          <span aria-hidden>💬</span> Chat
+          {unread > 0 && <span className="badge-count" aria-label={`${unread} unread`}>{unread}</span>}
         </button>
         <button className="show-mobile" onClick={onClose} aria-label="Close panel">
           ✕
@@ -80,20 +215,21 @@ export function SidePanel({ game, onClose }: { game: GameView; onClose: () => vo
       {tab === 'log' ? (
         <div className="log" ref={logRef}>
           {game.log.map((l) => (
-            <div key={l.n} className="log-line">
-              {l.text}
-            </div>
+            <LogLine key={l.n} line={l} game={game} />
           ))}
         </div>
       ) : (
         <ChatPanel />
       )}
-      <div className="bank small muted">
-        Bank:{' '}
-        {Object.entries(game.bank)
-          .map(([r, n]) => `${r} ${n}`)
-          .join(' · ')}{' '}
-        · dev cards {game.devDeckCount}
+      <div className="bank small muted" aria-label="Bank">
+        <span aria-hidden>🏦</span>
+        {RESOURCES.map((r) => (
+          <span key={r} className="bank-res" title={`${RES_LABEL[r]} left in the bank`}>
+            <ResIcon r={r} size="1.1em" title={RES_LABEL[r]} />
+            {game.bank[r]}
+          </span>
+        ))}
+        <span className="bank-res" title="Development cards left">📜{game.devDeckCount}</span>
       </div>
     </div>
   );

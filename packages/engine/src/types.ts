@@ -118,11 +118,34 @@ export interface TradeOffer {
 
 export type Phase = 'setup' | 'roll' | 'discard' | 'moveRobber' | 'steal' | 'goldChoice' | 'main' | 'ended';
 
+/**
+ * What a log line did, for the client to animate and draw icons. A stolen card's
+ * resource is only sent to the thief and the victim (see view.ts).
+ */
+export type LogFx =
+  | { k: 'roll'; pid: string; dice: [number, number] }
+  | { k: 'gain'; pid: string; hand: Partial<Hand> }
+  | { k: 'steal'; from: string; to: string; res?: Resource | 'cloth' }
+  | { k: 'discard'; pid: string; count: number }
+  | { k: 'robber'; pid: string; hex: string; piece: 'robber' | 'pirate' }
+  | { k: 'build'; pid: string; what: 'road' | 'ship' | 'settlement' | 'city' }
+  | { k: 'devBuy'; pid: string }
+  | { k: 'devPlay'; pid: string; card: DevCard }
+  | { k: 'plenty'; pid: string; hand: Partial<Hand> }
+  | { k: 'monopoly'; pid: string; res: Resource; from: Record<string, number> }
+  | { k: 'bank'; pid: string; give: Resource; rate: number; get: Resource }
+  | { k: 'trade'; a: string; b: string; aGives: Partial<Hand>; aGets: Partial<Hand> }
+  | { k: 'offer'; pid: string }
+  | { k: 'turn'; pid: string }
+  | { k: 'award'; pid: string | null }
+  | { k: 'win'; pid: string };
+
 export interface LogEntry {
   n: number;
   text: string;
   /** Text shown only to the listed players instead of `text`. */
   private?: Record<string, string>;
+  fx?: LogFx;
 }
 
 export interface GameState {

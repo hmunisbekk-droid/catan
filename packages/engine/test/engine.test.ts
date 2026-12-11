@@ -309,6 +309,12 @@ describe('4.4 turn structure and production', () => {
     const spectator = viewFor(t, null).log.at(-1)!.text;
     expect(spectator).not.toMatch(/ore/);
     expect(viewFor(t, active).log.at(-1)!.text).toMatch(/ore/);
+    // Its event data for animations follows the same rule.
+    expect(viewFor(t, active).log.at(-1)!.fx).toEqual({ k: 'steal', from: victim.id, to: active, res: 'ore' });
+    expect(viewFor(t, victim.id).log.at(-1)!.fx).toMatchObject({ res: 'ore' });
+    const third = s.players.find((p) => p.id !== active && p.id !== victim.id)!;
+    expect(viewFor(t, third.id).log.at(-1)!.fx).toEqual({ k: 'steal', from: victim.id, to: active });
+    expect(viewFor(t, null).log.at(-1)!.fx).toEqual({ k: 'steal', from: victim.id, to: active });
   });
 });
 

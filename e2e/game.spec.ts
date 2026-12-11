@@ -163,5 +163,5 @@ test('one person fills the room with bots and plays with them', async ({ browser
   expect(log.filter((x) => x === 'settlement')).toHaveLength(2);
   expect(await host.locator('.building').count()).toBeGreaterThanOrEqual(6);
   // Bots took their turns too.
-  await expect(host.locator('.log').getByText(/Bot (Ada|Cleo) rolls \d \+ \d =/).first()).toBeAttached();
+  await expect(host.locator('.log').getByText(/Bot (Ada|Cleo) rolls [⚀-⚅]{2} \d+/).first()).toBeAttached();
 });

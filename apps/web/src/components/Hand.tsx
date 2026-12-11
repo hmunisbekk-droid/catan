@@ -134,7 +134,7 @@ export function HandBar({
     <footer className="handbar">
       <div className="hand" aria-label="Your resources">
         {RESOURCES.map((r) => (
-          <div key={r} className={`rcard ${hand[r] ? '' : 'zero'} ${gain?.[r] && !reduceMotion ? 'bump' : ''}`} title={RES_LABEL[r]}>
+          <div key={r} data-res={r} className={`rcard ${hand[r] ? '' : 'zero'} ${gain?.[r] && !reduceMotion ? 'bump' : ''}`} title={RES_LABEL[r]}>
             <span className="rcard-art" style={{ background: `radial-gradient(circle at 50% 35%, #fffaf0 0%, ${RES_COLOR[r]} 140%)` }}>
               <ResIcon r={r} size={34} />
             </span>

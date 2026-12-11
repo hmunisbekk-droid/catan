@@ -14,7 +14,7 @@ import {
 } from './rules';
 import { geometryFor } from './geometry';
 import { WONDERS, WONDER_LEVELS } from './scenarios';
-import { handTotal, type GameState, type Hand, type Resource, type TradeOffer, type DevCard, type WonderId } from './types';
+import { handTotal, type GameState, type Hand, type Resource, type TradeOffer, type DevCard, type WonderId, type LogFx } from './types';
 
 export interface PublicPlayer {
   id: string;
@@ -59,7 +59,7 @@ export interface LegalMoves {
 export type GameView = Omit<GameState, 'players' | 'devDeck' | 'log' | 'tradeOffers'> & {
   players: PublicPlayer[];
   devDeckCount: number;
-  log: { n: number; text: string }[];
+  log: { n: number; text: string; fx?: LogFx }[];
   tradeOffers: TradeOffer[];
   me: string | null;
   legal: LegalMoves | null;
@@ -144,7 +144,11 @@ export function viewFor(s: GameState, viewer: string | null): GameView {
     me: viewer,
     legal: viewer ? legalMoves(s, viewer) : null,
     tradeOffers: structuredClone(tradeOffers),
-    log: log.map((l) => ({ n: l.n, text: (viewer && l.private?.[viewer]) || l.text })),
+    log: log.map((l) => ({
+      n: l.n,
+      text: (viewer && l.private?.[viewer]) || l.text,
+      ...(l.fx ? { fx: fxFor(l.fx, viewer) } : {}),
+    })),
     players: players.map((p) => {
       const mine = p.id === viewer || ended;
       return {
@@ -170,4 +174,12 @@ export function viewFor(s: GameState, viewer: string | null): GameView {
       };
     }),
   };
+}
+
+/** A stolen resource card is shown only to the thief and the victim (cloth is public). */
+function fxFor(fx: LogFx, viewer: string | null): LogFx {
+  if (fx.k !== 'steal' || !fx.res || fx.res === 'cloth') return fx;
+  if (viewer === fx.from || viewer === fx.to) return fx;
+  const { res: _hidden, ...rest } = fx;
+  return rest;
 }
