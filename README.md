@@ -4,6 +4,9 @@ A real-time, browser-based hex settlement-and-trading game for 3–4 players, bu
 `Catan web game technical specification`. It uses an original name and original art, as
 section 15 of the spec recommends.
 
+**Play it: https://hex-settlers-1chf.onrender.com** (free hosting: if nobody has played for a
+while, the first visit can take up to a minute to load)
+
 ## Run it
 
 ```bash
@@ -96,7 +99,8 @@ the web app and runs the game server (real-time play included):
 
 The Blueprint uses the **free** plan: it sleeps after about 15 minutes without visitors
 (the first visit then takes about a minute), and saved games are lost on each restart or
-redeploy. For an always-on server that keeps games, switch to the **starter** plan and
+redeploy. The `Keep awake` workflow (`.github/workflows/keep-awake.yml`) visits the site
+every 10 minutes to keep it from sleeping; change its URL if you deploy your own copy. For an always-on server that keeps games, switch to the **starter** plan and
 uncomment the disk and `DATA_DIR` lines in `render.yaml`.
 
 Anywhere else, the same two commands work on any Node 20+ host: `npm ci --include=dev &&
