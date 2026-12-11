@@ -1,3 +1,4 @@
+import { Icon } from '../art';
 import type { GameView } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR } from '../ui';
@@ -12,7 +13,7 @@ export function Results({ game: g, onExit }: { game: GameView; onExit: () => voi
     <div className="modal-backdrop">
       <div className="modal card results" role="dialog" aria-label="Results">
         <div className="winner-banner" style={{ background: winner ? PLAYER_COLOR[winner.color].fill : '#999', color: winner ? PLAYER_COLOR[winner.color].text : '#fff' }}>
-          {winner ? `🏆 ${winner.name} wins!` : 'Game ended by vote — no winner'}
+          {winner ? <><Icon name="trophy" size="1.2em" /> {winner.name} wins!</> : 'Game ended by vote — no winner'}
         </div>
         <table className="score">
           <thead>

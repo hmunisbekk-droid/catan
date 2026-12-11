@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { hexCenter, type Geometry, type Harbor, type Hex, type GameView, type ScenarioState } from '@hex/engine';
 import { PIPS, PLAYER_COLOR, TERRAIN } from '../ui';
-import { BoardDefs, City, PirateShip, ResGlyph, Road, RobberFigure, Settlement, Ship, hasTerrainArt } from '../art';
+import { BoardDefs, City, PirateShip, ResGlyph, Road, RobberFigure, Settlement, Ship, hasTerrainArt, iconUrl } from '../art';
 
 const S = 60; // pixels per unit hex radius
 
@@ -389,7 +389,8 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       layers.push(
         <g key={`v${hex}`} className="badge" aria-label={`Village with ${v.cloth} cloth, trading with ${v.relations.length} player(s)`}>
           <rect x={(c.x - 0.45) * S} y={(c.y - 0.82) * S} width={0.9 * S} height={26} rx={13} />
-          <text x={c.x * S} y={(c.y - 0.82) * S + 13} textAnchor="middle" dominantBaseline="central">🧵 {v.cloth}</text>
+          <image href={iconUrl('cloth')} x={(c.x - 0.38) * S} y={(c.y - 0.82) * S + 3} width={20} height={20} />
+          <text x={(c.x + 0.08) * S} y={(c.y - 0.82) * S + 13} textAnchor="middle" dominantBaseline="central">{v.cloth}</text>
           {v.relations.map((pid, i) => (
             <circle key={pid} cx={(c.x - 0.45 + i * 0.2) * S} cy={(c.y + 0.62) * S} r={6} fill={playerColorOf(game, pid).fill} stroke="#222" />
           ))}
@@ -399,12 +400,14 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     for (const [eid, item] of Object.entries(sc.seaItems)) {
       const e = geo.edges[eid];
       const label = item.kind === 'vp' ? 'VP token' : item.kind === 'dev' ? 'Development card' : `Harbor ${item.harbor === 'any' ? '3:1' : `2:1 ${item.harbor}`}`;
-      const icon = item.kind === 'vp' ? '⭐' : item.kind === 'dev' ? '📜' : item.harbor === 'any' ? '3:1' : '';
+      const icon = item.kind === 'harbor' && item.harbor === 'any' ? '3:1' : '';
+      const pic = item.kind === 'vp' ? 'star' : item.kind === 'dev' ? 'dev' : null;
       layers.push(
         <g key={`i${eid}`} className={`sea-item ${item.kind}`} aria-label={`Floating ${label}`}>
           <title>{label}</title>
           <circle cx={e.x * S} cy={e.y * S} r={17} filter="url(#soft-shadow)" />
           {icon && <text x={e.x * S} y={e.y * S + 1} textAnchor="middle" dominantBaseline="central">{icon}</text>}
+          {pic && <image href={iconUrl(pic)} x={e.x * S - 13} y={e.y * S - 13} width={26} height={26} />}
           {item.kind === 'harbor' && item.harbor !== 'any' && <ResGlyph r={item.harbor} x={e.x * S} y={e.y * S} size={22} />}
           {item.kind === 'harbor' && <text x={e.x * S + 12} y={e.y * S - 12} className="sea-item-tag" textAnchor="middle" dominantBaseline="central">⚓</text>}
         </g>,

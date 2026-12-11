@@ -115,7 +115,7 @@ npm run build`, then `npm start` (it listens on `PORT`; `/api/health` is the hea
 | --- | --- |
 | `packages/engine` | Pure TypeScript rules engine, shared by server and client: board generation, geometry (axial coords, stable corner/edge ids), action validation, state transitions, filtered per-player views, legal-move lists, timeout auto-moves. No I/O. |
 | `apps/server` | Express + Socket.IO. Guest sessions, rooms (code + invite link), public list and quick-match, lobby (colors, ready, host options, kick), server-authoritative actions with version checks, crypto-secure RNG, chat with rate limit and profanity filter, spectators, reconnect, turn timer, 60 s AFK skip, per-account game history, minimal admin API (`ADMIN_TOKEN`). State is saved to `data/state.json` after every action and survives restarts. |
-| `apps/web` | React + Vite + Zustand. Home, Lobby (with map preview), Game, Results and Rules screens. SVG board with zoom, pan and pinch; highlights only legal spots; keyboard shortcuts (R, E, T, B, Esc); responsive down to 360 px. |
+| `apps/web` | React + Vite + Zustand. Home, Lobby (with map preview), Game, Results and Rules screens. 3D board (three.js via react-three-fiber, loaded on demand: drag to turn, pinch or scroll to zoom, pieces drop in) with the flat SVG board as a setting and as the fallback without WebGL; icons are 3D models (`apps/web/src/icons/models.ts`) rendered to `apps/web/public/icons` by `npm run icons`, so the game loads only the pictures; highlights only legal spots; keyboard shortcuts (R, E, T, B, Esc); responsive down to 360 px. |
 
 ## Rules implemented
 

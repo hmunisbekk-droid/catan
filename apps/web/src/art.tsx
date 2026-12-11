@@ -384,65 +384,39 @@ export function PirateShip({ x, y }: { x: number; y: number }) {
 
 // ------------------------------------------------------------------ resource icons
 
-const ICONS: Record<Resource, ReactNode> = {
-  brick: (
-    <g stroke="#6e2c14" strokeWidth={0.8}>
-      {[[2, 15], [9, 15], [16, 15], [5.5, 10], [12.5, 10], [9, 5]].map(([x, y], i) => (
-        <rect key={i} x={x} y={y} width={6.6} height={4.4} rx={0.8} fill={i % 2 ? '#c2643a' : '#b0532d'} />
-      ))}
-    </g>
-  ),
-  lumber: (
-    <g>
-      <rect x={3} y={13} width={18} height={6} rx={3} fill="#8a5a2e" stroke="#4e3014" strokeWidth={0.8} />
-      <rect x={3} y={7} width={18} height={6} rx={3} fill="#9a6a38" stroke="#4e3014" strokeWidth={0.8} />
-      {[[4.5, 16], [4.5, 10]].map(([x, y], i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r={3} fill="#e6c48e" stroke="#4e3014" strokeWidth={0.8} />
-          <circle cx={x} cy={y} r={1.3} fill="none" stroke="#b08850" strokeWidth={0.6} />
-        </g>
-      ))}
-    </g>
-  ),
-  wool: (
-    <g fill="#f7f4ec" stroke="#b9b09a" strokeWidth={0.8}>
-      <circle cx={8} cy={13} r={4.5} />
-      <circle cx={13} cy={10} r={5} />
-      <circle cx={17} cy={14} r={4.2} />
-      <circle cx={12} cy={16} r={4.5} />
-      <path d="M10,12 q2,-2 4,0 M12,16 q2,-2 4,0" fill="none" stroke="#c9c0a8" />
-    </g>
-  ),
-  grain: (
-    <g>
-      <path d="M8,21 L11,8 M12,21 L12,6 M16,21 L13,8" stroke="#a8781f" strokeWidth={1.3} />
-      {[[10.5, 7], [12, 5], [13.5, 7]].map(([x, y], i) => (
-        <ellipse key={i} cx={x} cy={y} rx={2} ry={3.6} fill="#efcb5c" stroke="#a8781f" strokeWidth={0.7} />
-      ))}
-      <path d="M8.5,15 L15.5,15" stroke="#7a4f10" strokeWidth={1.6} />
-    </g>
-  ),
-  ore: (
-    <g strokeLinejoin="round">
-      <path d="M3,17 L7,8 L14,5 L21,10 L20,18 L10,20 Z" fill="#8a8f96" stroke="#3f4246" strokeWidth={0.9} />
-      <path d="M7,8 L12,12 L14,5 M12,12 L20,18 M12,12 L10,20" fill="none" stroke="#5c6066" strokeWidth={0.8} />
-      <path d="M7,8 L12,12 L3,17 Z" fill="#a7acb3" />
-      <path d="M16,9 l1,-2 l1,2 l2,1 l-2,1 l-1,2 l-1,-2 l-2,-1 Z" fill="#e6f0ff" />
-    </g>
-  ),
-};
+/** The 3D-rendered icons in public/icons (made by `npm run icons`). */
+export type IconName =
+  | Resource
+  | 'road' | 'settlement' | 'city' | 'ship' | 'pirate' | 'robber'
+  | 'dice' | 'cards' | 'dev' | 'knight' | 'trophy' | 'medal' | 'coins'
+  | 'hourglass' | 'cloth' | 'star' | 'anchor' | 'compass' | 'column';
+
+export const iconUrl = (name: IconName) => `/icons/${name}.webp`;
+
+/** A rendered 3D icon, sized like a line of text by default. */
+export function Icon({ name, size = '1.3em', title, className = '' }: { name: IconName; size?: number | string; title?: string; className?: string }) {
+  return (
+    <img
+      src={iconUrl(name)}
+      width={typeof size === 'number' ? size : undefined}
+      height={typeof size === 'number' ? size : undefined}
+      style={typeof size === 'number' ? undefined : { width: size, height: size }}
+      className={`icon3d ${className}`}
+      alt={title ?? ''}
+      title={title}
+      aria-hidden={title ? undefined : true}
+      draggable={false}
+    />
+  );
+}
 
 /** A resource icon to place inside the board's SVG, centred on (x, y). */
 export function ResGlyph({ r, x, y, size }: { r: Resource; x: number; y: number; size: number }) {
-  return <g transform={`translate(${x - size / 2},${y - size / 2}) scale(${size / 24})`}>{ICONS[r]}</g>;
+  return <image href={iconUrl(r)} x={x - size / 2} y={y - size / 2} width={size} height={size} />;
 }
 
-/** A drawn resource icon, sized like a line of text by default. */
-export function ResIcon({ r, size = '1.2em', title }: { r: Resource; size?: number | string; title?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} className="res-icon" role="img" aria-label={title ?? r} style={{ verticalAlign: '-0.25em' }}>
-      {title && <title>{title}</title>}
-      {ICONS[r]}
-    </svg>
-  );
+/** A resource icon, sized like a line of text by default. */
+export function ResIcon({ r, size = '1.3em', title }: { r: Resource; size?: number | string; title?: string }) {
+  return <Icon name={r} size={size} title={title ?? r} className={`res-icon res-${r}`} />;
 }
+

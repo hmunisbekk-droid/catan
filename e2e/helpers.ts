@@ -35,6 +35,18 @@ async function tryClick(target: Locator, force = false): Promise<boolean> {
     .catch(() => false);
 }
 
+/**
+ * Whether a set-up click was accepted: the status moves on once the server has the
+ * piece. Counting the click alone can run ahead of the server and miscount pieces.
+ */
+async function took(page: Page, before: string): Promise<boolean> {
+  return expect
+    .poll(async () => (await status(page).textContent()) ?? '', { timeout: 3000 })
+    .not.toBe(before)
+    .then(() => true)
+    .catch(() => false);
+}
+
 /** Clears whatever dialog this page is showing (discard, gold, steal). Returns true if it acted. */
 async function clearDialog(page: Page): Promise<boolean> {
   const dialog = page.getByRole('dialog');
@@ -68,7 +80,7 @@ export async function step(pages: Page[]): Promise<string | null> {
   for (const page of pages) {
     const text = (await status(page).textContent()) ?? '';
     if (text.startsWith('Place a settlement')) {
-      if (await tryClick(page.locator('.corner-target .hit').first(), true)) return 'settlement';
+      if ((await tryClick(page.locator('.corner-target .hit').first(), true)) && (await took(page, text))) return 'settlement';
       continue;
     }
     if (text.startsWith('Place a road')) {
@@ -76,7 +88,8 @@ export async function step(pages: Page[]): Promise<string | null> {
       // Coastal edges ask "Road or Ship?".
       const choice = page.locator('.floating-choice');
       if (await choice.isVisible()) await tryClick(choice.getByRole('button', { name: 'Road', exact: true }));
-      return 'road';
+      if (await took(page, text)) return 'road';
+      continue;
     }
     if (text.startsWith('Roll the dice')) {
       if (await tryClick(page.getByRole('button', { name: 'Roll dice' }))) return 'roll';

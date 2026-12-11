@@ -1,9 +1,13 @@
+import { Icon } from '../art';
 import { WONDERS, WONDER_LEVELS, type GameView, type WonderId } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR } from '../ui';
 
+// One shared empty list: a new [] per call makes the store think it changed, forever.
+const NO_SEATS: never[] = [];
+
 export function Players({ game }: { game: GameView }) {
-  const seats = useStore((s) => s.room?.seats ?? []);
+  const seats = useStore((s) => s.room?.seats ?? NO_SEATS);
   const label = game.mode === 'base' ? 'Road' : 'Route';
   const sc = game.scenario;
   return (
@@ -29,17 +33,17 @@ export function Players({ game }: { game: GameView }) {
               <small> VP</small>
             </div>
             <div className="player-stats">
-              <span title="Resource cards">🃏 {p.handCount}</span>
-              <span title="Development cards">📜 {p.devCount}</span>
-              <span title="Knights played">⚔️ {p.knightsPlayed}</span>
-              <span title={`Longest ${label}`}>🛤 {p.longest}</span>
-              {Object.keys(sc.villages).length > 0 && <span title="Cloth (2 = 1 VP)">🧵 {p.cloth}</span>}
-              {p.vpTokens > 0 && <span title="VP tokens found at sea">⭐ {p.vpTokens}</span>}
-              {p.heldHarbors.length > 0 && <span title="Harbors waiting to be placed">⚓ {p.heldHarbors.length}</span>}
+              <span title="Resource cards"><Icon name="cards" /> {p.handCount}</span>
+              <span title="Development cards"><Icon name="dev" /> {p.devCount}</span>
+              <span title="Knights played"><Icon name="knight" /> {p.knightsPlayed}</span>
+              <span title={`Longest ${label}`}><Icon name="road" /> {p.longest}</span>
+              {Object.keys(sc.villages).length > 0 && <span title="Cloth (2 = 1 VP)"><Icon name="cloth" /> {p.cloth}</span>}
+              {p.vpTokens > 0 && <span title="VP tokens found at sea"><Icon name="star" /> {p.vpTokens}</span>}
+              {p.heldHarbors.length > 0 && <span title="Harbors waiting to be placed"><Icon name="anchor" /> {p.heldHarbors.length}</span>}
             </div>
             <div className="awards">
-              {game.longest.holder === p.id && <span className="award">Longest {label}</span>}
-              {game.largestArmy.holder === p.id && <span className="award">Largest Army</span>}
+              {game.longest.holder === p.id && <span className="award"><Icon name="medal" size="1.2em" /> Longest {label}</span>}
+              {game.largestArmy.holder === p.id && <span className="award"><Icon name="knight" size="1.2em" /> Largest Army</span>}
               {p.islandBonuses.length > 0 && <span className="award">Islands ×{p.islandBonuses.length}</span>}
               {Object.entries(sc.wonders).filter(([, w]) => w?.owner === p.id).map(([id, w]) => (
                 <span key={id} className="award">{WONDERS[id as WonderId].name} {w!.level}/{WONDER_LEVELS}</span>

@@ -1,8 +1,11 @@
 import { VoteDialog } from './VoteDialog';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { geometryFor, MODES, type GameView } from '@hex/engine';
 import { useStore } from '../store';
 import { BoardSvg, type Highlights } from './Board';
+
+// The 3D board loads separately, so the flat board and the lobby don't wait for three.js.
+const Board3D = lazy(() => import('./Board3D'));
 import { Players } from './Players';
 import { HandBar, type Tool } from './Hand';
 import { SidePanel, useUnreadChat } from './Chat';
@@ -39,7 +42,7 @@ export function statusText(g: GameView, me: string | null): string {
 }
 
 export function Game({ onExit }: { onExit: () => void }) {
-  const { game, room, act, soundOn, toast } = useStore();
+  const { game, room, act, soundOn, toast, board3d } = useStore();
   const [tool, setTool] = useState<Tool>(null);
   const [selectedShip, setSelectedShip] = useState<string | null>(null);
   const [edgeChoice, setEdgeChoice] = useState<string | null>(null);
@@ -187,7 +190,20 @@ export function Game({ onExit }: { onExit: () => void }) {
       <Players game={g} />
       <div className="board-area">
         {!me && <div className="spectator-banner">Spectating — hands are hidden.</div>}
-        <BoardSvg
+        {board3d ? (
+          <Suspense fallback={<BoardSvg
+          interactive
+          hexes={g.board.hexes}
+          harbors={g.board.harbors}
+          geo={geo}
+          game={g}
+          highlights={highlights}
+          onCorner={onCorner}
+          onEdge={onEdge}
+          onHex={(h) => act({ type: 'moveRobber', hex: h })}
+          onShip={(s) => setSelectedShip(s)}
+        />}>
+            <Board3D
           interactive
           hexes={g.board.hexes}
           harbors={g.board.harbors}
@@ -199,6 +215,21 @@ export function Game({ onExit }: { onExit: () => void }) {
           onHex={(h) => act({ type: 'moveRobber', hex: h })}
           onShip={(s) => setSelectedShip(s)}
         />
+          </Suspense>
+        ) : (
+          <BoardSvg
+          interactive
+          hexes={g.board.hexes}
+          harbors={g.board.harbors}
+          geo={geo}
+          game={g}
+          highlights={highlights}
+          onCorner={onCorner}
+          onEdge={onEdge}
+          onHex={(h) => act({ type: 'moveRobber', hex: h })}
+          onShip={(s) => setSelectedShip(s)}
+        />
+        )}
         {edgeChoice && (
           <div className="floating-choice card">
             <span>Place a…</span>
@@ -247,7 +278,7 @@ export function Game({ onExit }: { onExit: () => void }) {
 }
 
 function SettingsMenu() {
-  const { soundOn, setSound, reduceMotion, setReduceMotion } = useStore();
+  const { soundOn, setSound, reduceMotion, setReduceMotion, board3d, setBoard3d } = useStore();
   const [open, setOpen] = useState(false);
   return (
     <div className="menu">
@@ -261,6 +292,9 @@ function SettingsMenu() {
           </label>
           <label>
             <input type="checkbox" checked={reduceMotion} onChange={(e) => setReduceMotion(e.target.checked)} /> Reduce motion
+          </label>
+          <label>
+            <input type="checkbox" checked={board3d} onChange={(e) => setBoard3d(e.target.checked)} /> 3D board
           </label>
           <p className="muted small">Keys: R roll · E end turn · T trade · B build · Esc cancel</p>
         </div>

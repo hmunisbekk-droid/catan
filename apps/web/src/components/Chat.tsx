@@ -3,50 +3,48 @@ import { RESOURCES, type GameView, type LogFx, type Resource } from '@hex/engine
 import { useStore } from '../store';
 import { getSession } from '../api';
 import { EMOTES, PLAYER_COLOR, REACTIONS, RES_LABEL } from '../ui';
-import { ResIcon } from '../art';
+import { Icon, ResIcon, type IconName } from '../art';
 
 type LogLineData = GameView['log'][number];
 
-const BUILD_ICON = { road: '🛤️', ship: '⛵', settlement: '🏠', city: '🏰' } as const;
-
 /** One icon per kind of event, so the log can be scanned at a glance. */
-function logIcon(l: LogLineData): string {
+function logIcon(l: LogLineData): IconName | null {
   const fx: LogFx | undefined = l.fx;
   if (fx) {
     switch (fx.k) {
-      case 'roll': return '🎲';
-      case 'gain': return '🃏';
-      case 'steal': return '🦹';
-      case 'discard': return '🗑️';
-      case 'robber': return fx.piece === 'pirate' ? '🏴‍☠️' : '🦹';
-      case 'build': return BUILD_ICON[fx.what];
-      case 'devBuy': return '📜';
-      case 'devPlay': return fx.card === 'knight' ? '⚔️' : '📜';
-      case 'plenty': return '🎁';
-      case 'monopoly': return '💰';
-      case 'bank': return '🏦';
-      case 'trade': return '🤝';
-      case 'offer': return '📣';
-      case 'turn': return '▶️';
-      case 'award': return '🏅';
-      case 'win': return '🏆';
+      case 'roll': return 'dice';
+      case 'gain': return 'cards';
+      case 'steal': return 'robber';
+      case 'discard': return 'cards';
+      case 'robber': return fx.piece === 'pirate' ? 'pirate' : 'robber';
+      case 'build': return fx.what;
+      case 'devBuy': return 'dev';
+      case 'devPlay': return fx.card === 'knight' ? 'knight' : 'dev';
+      case 'plenty': return 'cards';
+      case 'monopoly': return 'coins';
+      case 'bank': return 'coins';
+      case 'trade': return 'cards';
+      case 'offer': return 'cards';
+      case 'turn': return 'hourglass';
+      case 'award': return 'medal';
+      case 'win': return 'trophy';
     }
   }
   const t = l.text;
-  if (/cloth/.test(t)) return '🧵';
-  if (/pirate/i.test(t)) return '🏴‍☠️';
-  if (/must discard/.test(t)) return '🗑️';
-  if (/discovers|reveals|finds/.test(t)) return '🧭';
-  if (/harbor/.test(t)) return '⚓';
-  if (/places a settlement/.test(t)) return '🏠';
-  if (/places a (road|ship)/.test(t)) return /ship/.test(t) ? '⛵' : '🛤️';
-  if (/rolls/.test(t)) return '🎲';
-  if (/accepts|declines|counters/.test(t)) return '🤝';
-  if (/gold/.test(t)) return '💰';
-  if (/stronghold|lair/.test(t)) return '🏯';
-  if (/level|starts the/.test(t)) return '🏛️';
-  if (/moves a ship/.test(t)) return '⛵';
-  return '•';
+  if (/cloth/.test(t)) return 'cloth';
+  if (/pirate/i.test(t)) return 'pirate';
+  if (/must discard/.test(t)) return 'cards';
+  if (/discovers|reveals|finds/.test(t)) return 'compass';
+  if (/harbor/.test(t)) return 'anchor';
+  if (/places a settlement/.test(t)) return 'settlement';
+  if (/places a (road|ship)/.test(t)) return /ship/.test(t) ? 'ship' : 'road';
+  if (/rolls/.test(t)) return 'dice';
+  if (/accepts|declines|counters/.test(t)) return 'cards';
+  if (/gold/.test(t)) return 'coins';
+  if (/stronghold|lair/.test(t)) return 'city';
+  if (/level|starts the/.test(t)) return 'column';
+  if (/moves a ship/.test(t)) return 'ship';
+  return null;
 }
 
 const DIE_FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -95,7 +93,7 @@ export function LogLine({ line, game }: { line: LogLineData; game: GameView }) {
   const seven = fx?.k === 'roll' && fx.dice[0] + fx.dice[1] === 7 ? 'bad' : '';
   return (
     <div className={`log-line ${fx?.k ?? ''} ${steal || seven}`}>
-      <span className="log-icon" aria-hidden>{logIcon(line)}</span>
+      <span className="log-icon" aria-hidden>{(() => { const i = logIcon(line); return i ? <Icon name={i} size={20} /> : '•'; })()}</span>
       <span className="log-text"><RichText text={line.text} game={game} /></span>
     </div>
   );
@@ -229,7 +227,7 @@ export function SidePanel({ game, onClose, onTab }: { game: GameView; onClose: (
             {game.bank[r]}
           </span>
         ))}
-        <span className="bank-res" title="Development cards left">📜{game.devDeckCount}</span>
+        <span className="bank-res" title="Development cards left"><Icon name="dev" size="1.1em" />{game.devDeckCount}</span>
       </div>
     </div>
   );

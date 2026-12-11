@@ -6,13 +6,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DEV_NAMES, PRODUCES, RESOURCES, type GameView, type Hand, type LogFx, type Resource } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR, RES_COLOR, RES_LABEL } from '../ui';
-import { ResIcon } from '../art';
+import { Icon, ResIcon, type IconName } from '../art';
 import { play } from '../sound';
 
 type Face = Resource | 'back' | 'dev' | 'cloth';
 type Pt = { x: number; y: number };
 interface Flight { id: number; face: Face; from: Pt; to: Pt; delay: number }
-interface Banner { id: number; icon: string; text: string; tone: 'bad' | 'good' | 'info' }
+interface Banner { id: number; icon: IconName; text: string; tone: 'bad' | 'good' | 'info' }
 
 let nextId = 0;
 const MAX_CARDS = 4; // per flight group, so a big Monopoly doesn't flood the screen
@@ -38,7 +38,7 @@ const bankAt = (): Pt | null => center(document.querySelector('.board-wrap'));
 
 /** A lit hex that produced this resource on the last roll, if one is on screen. */
 function sourceHex(r: Resource): Pt | null {
-  const lit = [...document.querySelectorAll('svg.board g.hex.lit')];
+  const lit = [...document.querySelectorAll('.board-wrap .hex.lit')];
   const hit = lit.find((el) => [...el.classList].some((c) => PRODUCES[c as keyof typeof PRODUCES] === r));
   return center(hit ?? null);
 }
@@ -93,9 +93,9 @@ export function FxLayer({ game: g }: { game: GameView }) {
           fly([face], (f) => playerAt(g, fx.from, f), (f) => playerAt(g, fx.to, f), 150);
           flash(g, fx.from, 'rgba(200,40,30,0.75)');
           const what = fx.res === 'cloth' ? '1 cloth' : fx.res ? `1 ${RES_LABEL[fx.res]}` : 'a card';
-          if (fx.from === g.me) say({ icon: '🦹', text: `${name(fx.to)} stole ${what} from you!`, tone: 'bad' });
-          else if (fx.to === g.me) say({ icon: '🦹', text: `You stole ${what} from ${name(fx.from)}`, tone: 'good' });
-          else say({ icon: '🦹', text: `${name(fx.to)} stole a card from ${name(fx.from)}`, tone: 'info' });
+          if (fx.from === g.me) say({ icon: 'robber', text: `${name(fx.to)} stole ${what} from you!`, tone: 'bad' });
+          else if (fx.to === g.me) say({ icon: 'robber', text: `You stole ${what} from ${name(fx.from)}`, tone: 'good' });
+          else say({ icon: 'robber', text: `${name(fx.to)} stole a card from ${name(fx.from)}`, tone: 'info' });
           setTimeout(() => play('card'), 250);
           break;
         }
@@ -107,8 +107,8 @@ export function FxLayer({ game: g }: { game: GameView }) {
           break;
         case 'devPlay':
           fly(['dev'], () => playerAt(g, fx.pid), bankAt);
-          if (fx.card === 'knight') say({ icon: '⚔️', text: `${fx.pid === g.me ? 'You play' : `${name(fx.pid)} plays`} a Knight`, tone: 'info' });
-          else say({ icon: '📜', text: `${fx.pid === g.me ? 'You play' : `${name(fx.pid)} plays`} ${DEV_NAMES[fx.card]}`, tone: 'info' });
+          if (fx.card === 'knight') say({ icon: 'knight', text: `${fx.pid === g.me ? 'You play' : `${name(fx.pid)} plays`} a Knight`, tone: 'info' });
+          else say({ icon: 'dev', text: `${fx.pid === g.me ? 'You play' : `${name(fx.pid)} plays`} ${DEV_NAMES[fx.card]}`, tone: 'info' });
           break;
         case 'plenty':
           fly(handCards(fx.hand), bankAt, (f) => playerAt(g, fx.pid, f), 300);
@@ -119,7 +119,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
             fly(Array<Face>(n).fill(fx.res), (f) => playerAt(g, pid, f), (f) => playerAt(g, fx.pid, f), 300 + i * 200);
             flash(g, pid, 'rgba(200,40,30,0.75)');
           });
-          say({ icon: '💰', text: `${fx.pid === g.me ? 'Your' : `${name(fx.pid)}'s`} Monopoly takes every ${RES_LABEL[fx.res]} (${total})`, tone: fx.pid === g.me ? 'good' : 'bad' });
+          say({ icon: 'coins', text: `${fx.pid === g.me ? 'Your' : `${name(fx.pid)}'s`} Monopoly takes every ${RES_LABEL[fx.res]} (${total})`, tone: fx.pid === g.me ? 'good' : 'bad' });
           break;
         }
         case 'bank':
@@ -136,7 +136,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
           if (fx.pid) flash(g, fx.pid, 'rgba(242,193,78,0.9)');
           break;
         case 'roll':
-          if (fx.dice[0] + fx.dice[1] === 7) say({ icon: '🦹', text: `${fx.pid === g.me ? 'You roll' : `${name(fx.pid)} rolls`} a 7: the robber strikes`, tone: 'bad' });
+          if (fx.dice[0] + fx.dice[1] === 7) say({ icon: 'robber', text: `${fx.pid === g.me ? 'You roll' : `${name(fx.pid)} rolls`} a 7: the robber strikes`, tone: 'bad' });
           break;
         case 'turn':
           flash(g, fx.pid, color(fx.pid));
@@ -159,7 +159,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
       ))}
       {banner && (
         <div key={banner.id} className={`fx-banner ${banner.tone} ${reduceMotion ? '' : 'pop'}`} role="status">
-          <span className="fx-banner-icon">{banner.icon}</span>
+          <span className="fx-banner-icon"><Icon name={banner.icon} size={40} /></span>
           {banner.text}
         </div>
       )}
@@ -198,9 +198,9 @@ function FlyingCard({ f, onDone }: { f: Flight; onDone: () => void }) {
           <ResIcon r={f.face as Resource} size={26} />
         </span>
       ) : f.face === 'cloth' ? (
-        <span className="fly-face">🧵</span>
+        <span className="fly-face"><Icon name="cloth" size={26} /></span>
       ) : f.face === 'dev' ? (
-        <span className="fly-face">📜</span>
+        <span className="fly-face"><Icon name="dev" size={30} /></span>
       ) : null}
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { RESOURCES, type GameView, type Hand, type Resource } from '@hex/engine';
 import { useStore } from '../store';
 import { RES_LABEL } from '../ui';
-import { ResIcon } from '../art';
+import { Icon, ResIcon } from '../art';
 
 export function ResourcePicker({
   value,
@@ -116,7 +116,7 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
                 </button>
                 {cloth && (
                   <button onClick={() => act({ type: 'steal', target: id, take: 'cloth' })}>
-                    🧵 {p.name}'s cloth ({p.cloth})
+                    <Icon name="cloth" /> {p.name}'s cloth ({p.cloth})
                   </button>
                 )}
               </span>

@@ -418,7 +418,7 @@ input, select { background: #fffdf6; border-color: #cdb88e; box-shadow: 0 1px 2p
 }
 .rcard:hover { transform: translateY(-3px); }
 .rcard.zero { opacity: 0.55; filter: grayscale(0.7); box-shadow: 0 0 0 2px #fffaf0 inset, 0 1px 2px rgba(0, 0, 0, 0.3); }
-.rcard-art { display: grid; place-items: center; width: 100%; height: 40px; border-radius: 5px; border: 1px solid rgba(80, 55, 20, 0.35); }
+.rcard-art { display: grid; place-items: center; width: 100%; height: 46px; overflow: visible; border-radius: 5px; border: 1px solid rgba(80, 55, 20, 0.35); }
 .rcount { font-family: var(--serif); font-size: 1.35em; line-height: 1.1; }
 .rname { font-size: 0.62em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .gain { background: #2f7a3a; border: 1px solid #154a1d; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
@@ -563,7 +563,7 @@ input, select { background: #fffdf6; border-color: #cdb88e; box-shadow: 0 1px 2p
 
 /* ------------------------------------------------------------------ log with icons */
 .log-line { display: flex; gap: 6px; align-items: flex-start; line-height: 1.45; }
-.log-icon { flex: 0 0 1.4em; text-align: center; }
+.log-icon { flex: 0 0 22px; text-align: center; }
 .log-text { flex: 1; min-width: 0; }
 .log-name { color: inherit; padding-left: 0.85em; position: relative; white-space: nowrap; }
 .log-name::before {
@@ -632,4 +632,23 @@ input, select { background: #fffdf6; border-color: #cdb88e; box-shadow: 0 1px 2p
   .fx-banner.pop, .fx-banner.pop .fx-banner-icon { animation: none; }
 }
 /* Small resource icons on parchment: a thin outline keeps light ones (wool) visible. */
-.log-res .res-icon, .bank-res .res-icon { filter: drop-shadow(0 0 0.6px rgba(40, 25, 10, 0.9)) drop-shadow(0 0 0.6px rgba(40, 25, 10, 0.6)); }
+
+/* ---- 3D board ---- */
+.board-3d { touch-action: none; background: #8fbfdb; }
+.board-3d canvas { display: block; }
+.b3-badge {
+  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: rgba(255, 248, 230, 0.95); color: #3a2412; border: 1px solid #8a6a3e;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); pointer-events: none; user-select: none;
+}
+.b3-badge.round { min-width: 22px; justify-content: center; padding: 2px 5px; }
+.b3-badge i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
+
+/* ---- 3D-rendered icons (public/icons, made by `npm run icons`) ---- */
+.icon3d { display: inline-block; vertical-align: -0.32em; object-fit: contain; user-select: none; filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.25)); }
+.log-icon .icon3d { vertical-align: middle; }
+.build-icon { vertical-align: -0.35em; margin-right: 2px; }
+.fx-banner-icon .icon3d { vertical-align: middle; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.player-stats .icon3d { width: 22px; height: 22px; vertical-align: -6px; }
+.award .icon3d { vertical-align: -0.3em; }

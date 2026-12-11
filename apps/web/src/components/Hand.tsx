@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { DEV_NAMES, RESOURCES, WONDERS, WONDER_LEVELS, type DevCard, type GameView, type Hand, type WonderId } from '@hex/engine';
 import { useStore } from '../store';
 import { COST_LIST, RES_COLOR, RES_LABEL } from '../ui';
-import { ResIcon } from '../art';
+import { Icon, ResIcon } from '../art';
 
 export type Tool = 'road' | 'ship' | 'settlement' | 'city' | 'moveShip' | 'harbor' | null;
 
@@ -136,7 +136,7 @@ export function HandBar({
         {RESOURCES.map((r) => (
           <div key={r} data-res={r} className={`rcard ${hand[r] ? '' : 'zero'} ${gain?.[r] && !reduceMotion ? 'bump' : ''}`} title={RES_LABEL[r]}>
             <span className="rcard-art" style={{ background: `radial-gradient(circle at 50% 35%, #fffaf0 0%, ${RES_COLOR[r]} 140%)` }}>
-              <ResIcon r={r} size={34} />
+              <ResIcon r={r} size={46} />
             </span>
             <span className="rcount">{hand[r]}</span>
             <span className="rname">{RES_LABEL[r]}</span>
@@ -173,12 +173,12 @@ export function HandBar({
             disabled={!main || !b.ok || !afford(hand, b.cost)}
             onClick={() => setTool(tool === b.tool ? null : b.tool)}
           >
-            <span>{b.label}</span>
+            <span><Icon name={b.tool} size={22} className="build-icon" /> {b.label}</span>
             <Cost cost={b.cost} />
           </button>
         ))}
         <button className="build-btn" aria-label={`Buy development card, ${g.devDeckCount} left`} disabled={!main || !g.devDeckCount || !afford(hand, COST_LIST.devCard)} onClick={() => act({ type: 'buyDevCard' })}>
-          <span>Dev card ({g.devDeckCount})</span>
+          <span><Icon name="dev" size={22} className="build-icon" /> Dev card ({g.devDeckCount})</span>
           <Cost cost={COST_LIST.devCard} />
         </button>
         {seas && (
@@ -187,7 +187,7 @@ export function HandBar({
             disabled={!main || g.turn.shipMoved || !legal?.movableShips.length}
             onClick={() => setTool(tool === 'moveShip' ? null : 'moveShip')}
           >
-            <span>Move ship</span>
+            <span><Icon name="ship" size={22} className="build-icon" /> Move ship</span>
             <small>{g.turn.shipMoved ? 'used' : '1 per turn'}</small>
           </button>
         )}

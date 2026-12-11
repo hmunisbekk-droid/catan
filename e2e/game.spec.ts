@@ -57,8 +57,8 @@ for (const mode of ['base', 'seas', 'weavers', 'corsairs'] as const) {
     expect(log.filter((x) => x === 'settlement')).toHaveLength(rounds * 3);
 
     // Everyone now owns pieces on the board.
-    const buildings = await host.locator('.building').count();
-    expect(buildings).toBeGreaterThanOrEqual(rounds * 3);
+    // (The last piece can reach this page a moment after the log line that ended set-up.)
+    await expect.poll(() => host.locator('.building').count()).toBeGreaterThanOrEqual(rounds * 3);
 
     // Three turns: roll, handle any 7, end turn.
     log = await playUntil(pages, (l) => l.filter((x) => x === 'end').length >= 3);

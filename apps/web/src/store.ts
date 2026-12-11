@@ -58,6 +58,8 @@ interface Store {
   muted: string[];
   soundOn: boolean;
   reduceMotion: boolean;
+  /** Draw the board in 3D (the flat board stays available in settings). */
+  board3d: boolean;
   confirmBox: { text: string; resolve: (ok: boolean) => void } | null;
   ask(text: string): Promise<boolean>;
   join(code: string, spectate?: boolean): void;
@@ -68,6 +70,7 @@ interface Store {
   toggleMute(id: string): void;
   setSound(on: boolean): void;
   setReduceMotion(on: boolean): void;
+  setBoard3d(on: boolean): void;
 }
 
 let toastId = 0;
@@ -88,6 +91,8 @@ export const useStore = create<Store>((set, get) => ({
   muted: [],
   soundOn: pref('hex-sound', !/Mobi|Android/i.test(navigator.userAgent)),
   reduceMotion: pref('hex-reduce-motion', matchMedia('(prefers-reduced-motion: reduce)').matches),
+  // Automated browsers (the end-to-end tests) get the flat board, whose spots are page elements.
+  board3d: pref('hex-board-3d', !navigator.webdriver && hasWebGL()),
   confirmBox: null,
 
   ask(text) {
@@ -162,6 +167,18 @@ export const useStore = create<Store>((set, get) => ({
     document.documentElement.classList.toggle('reduce-motion', on);
     set({ reduceMotion: on });
   },
+  setBoard3d(on) {
+    localStorage.setItem('hex-board-3d', on ? '1' : '0');
+    set({ board3d: on });
+  },
 }));
+
+function hasWebGL() {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
 
 document.documentElement.classList.toggle('reduce-motion', useStore.getState().reduceMotion);
