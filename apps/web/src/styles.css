@@ -486,7 +486,10 @@ input, select { background: #fffdf6; border-color: #cdb88e; box-shadow: 0 1px 2p
 .res-list svg { vertical-align: middle; }
 .sea-decor { pointer-events: none; opacity: 0.9; }
 @media (min-width: 768px) {
-  .build { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .build { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .build-btn { padding: 3px 7px; }
+  .build-btn small { white-space: nowrap; }
 }
 .rules > h1 { color: #f6ead0; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
-.rules > button { width: auto; }
+.rules > button { align-self: flex-start; }
+.bot-level { width: auto; padding: 2px 6px; font-size: 0.85em; }

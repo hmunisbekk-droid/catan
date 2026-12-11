@@ -4,10 +4,11 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
-import { COLORS, EngineError, MODES, viewFor, type Action, type Color } from '@hex/engine';
+import { COLORS, EngineError, MODES, viewFor, type Action, type BotLevel, type Color } from '@hex/engine';
 import {
   act,
   addBot,
+  setBotLevel,
   botTick,
   castVote,
   BOT_DELAY_MS,
@@ -250,9 +251,16 @@ io.on('connection', (socket: Socket) => {
     broadcast(room);
   });
 
-  socket.on('room:addBot', () => {
+  socket.on('room:addBot', (payload?: { level?: BotLevel }) => {
     if (!lobbyOnly() || !hostOnly()) return;
-    const problem = addBot(c.room!);
+    const problem = addBot(c.room!, payload?.level);
+    if (problem) return err('INVALID', problem);
+    broadcast(c.room!);
+  });
+
+  socket.on('room:botLevel', ({ playerId, level }: { playerId: string; level: BotLevel }) => {
+    if (!lobbyOnly() || !hostOnly()) return;
+    const problem = setBotLevel(c.room!, playerId, level);
     if (problem) return err('INVALID', problem);
     broadcast(c.room!);
   });

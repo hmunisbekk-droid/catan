@@ -9,6 +9,9 @@ import {
   applyAction,
   autoAction,
   botAction,
+  BOT_LEVELS,
+  type BotLevel,
+  type BotMemory,
   createGame,
   victoryPoints,
   waitingOn,
@@ -45,6 +48,7 @@ export interface Seat {
   holdUntil?: number | null;
   /** A computer player run by the server; always connected and ready. */
   bot?: boolean;
+  botLevel?: BotLevel;
 }
 
 export type VoteChoice = 'wait' | 'end';
@@ -425,9 +429,23 @@ const BOT_NAMES = ['Bot Ada', 'Bot Bram', 'Bot Cleo', 'Bot Dex', 'Bot Esme', 'Bo
 export const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 800);
 const botLastMove = new Map<string, number>();
 const botTurnMoves = new Map<string, { turn: number; n: number }>();
+const botMemory = new Map<string, BotMemory>();
+/** How long a hard bot waits for answers to its trade offer. */
+export const BOT_TRADE_WAIT_MS = Number(process.env.BOT_TRADE_WAIT_MS ?? 8000);
+
+/** Changes a bot's difficulty (lobby only). */
+export function setBotLevel(room: Room, botId: string, level: BotLevel): string | null {
+  if (room.status !== 'lobby') return 'The game has already started';
+  const seat = room.seats.find((s) => s.id === botId && s.bot);
+  if (!seat) return 'No such bot';
+  if (!BOT_LEVELS.includes(level)) return 'Unknown level';
+  seat.botLevel = level;
+  save();
+  return null;
+}
 
 /** Adds a computer player to a lobby. Returns an error message, or null. */
-export function addBot(room: Room): string | null {
+export function addBot(room: Room, level: BotLevel = 'normal'): string | null {
   if (room.status !== 'lobby') return 'The game has already started';
   if (room.seats.length >= 4) return 'The room is full';
   const used = new Set(room.seats.map((s) => s.color));
@@ -440,6 +458,7 @@ export function addBot(room: Room): string | null {
     connected: true,
     disconnectedAt: null,
     bot: true,
+    botLevel: BOT_LEVELS.includes(level) ? level : 'normal',
   });
   save();
   return null;
@@ -456,15 +475,22 @@ export function botTick(room: Room, now = Date.now()): boolean {
   if (!bots.length || !room.seats.some((s) => !s.bot && s.connected)) return false;
   if (now - (botLastMove.get(room.code) ?? 0) < BOT_DELAY_MS) return false;
   const waiting = waitingOn(g);
-  const due = bots.find((b) => waiting.includes(b.id)) ?? bots.find((b) => g.tradeOffers.some((o) => o.to.includes(b.id) && !o.responses[b.id] && o.from !== b.id));
+  // Bots answer trade offers first, so a bot waiting on its own offer hears back.
+  const due = bots.find((b) => g.tradeOffers.some((o) => o.to.includes(b.id) && !o.responses[b.id] && o.from !== b.id)) ?? bots.find((b) => waiting.includes(b.id));
   if (!due) return false;
+
+  let memory = botMemory.get(due.id);
+  if (!memory) botMemory.set(due.id, (memory = {}));
+  const move = botAction(g, due.id, secureRng, { level: due.botLevel ?? 'normal', memory, now, tradeWaitMs: BOT_TRADE_WAIT_MS });
+  // Waiting for answers to its trade offer: nothing to do yet.
+  if (move === 'wait') return false;
 
   // Safety net: a bot that keeps acting within one turn ends it.
   const count = botTurnMoves.get(room.code);
   const n = count?.turn === g.turn.number ? count.n + 1 : 1;
   botTurnMoves.set(room.code, { turn: g.turn.number, n });
 
-  let action = n > 60 ? null : botAction(g, due.id, secureRng);
+  let action = n > 60 ? null : move;
   let pid = due.id;
   try {
     if (!action) throw new Error('no bot move');

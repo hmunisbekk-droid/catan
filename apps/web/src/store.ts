@@ -10,6 +10,7 @@ export interface SeatInfo {
   ready: boolean;
   connected: boolean;
   bot?: boolean;
+  botLevel?: 'easy' | 'normal' | 'hard';
 }
 
 export interface RoomInfo {

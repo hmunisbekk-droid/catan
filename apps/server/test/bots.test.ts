@@ -31,6 +31,52 @@ describe('bots', () => {
     expect(R.addBot(room)).toBe('The room is full');
   });
 
+  it('have a difficulty the host can change in the lobby only', () => {
+    const { room } = lobbyWithBots(0);
+    expect(R.addBot(room, 'hard')).toBeNull();
+    expect(R.addBot(room)).toBeNull();
+    const [hard, normal] = room.seats.filter((s) => s.bot);
+    expect(hard.botLevel).toBe('hard');
+    expect(normal.botLevel).toBe('normal');
+    expect(R.setBotLevel(room, normal.id, 'easy')).toBeNull();
+    expect(normal.botLevel).toBe('easy');
+    expect(R.setBotLevel(room, normal.id, 'genius' as never)).toBe('Unknown level');
+    expect(R.setBotLevel(room, room.seats[0].id, 'easy')).toBe('No such bot');
+    R.startGame(room);
+    expect(R.setBotLevel(room, normal.id, 'hard')).toBe('The game has already started');
+  });
+
+  it('hard bots play a whole game with one person, offering trades and waiting for answers', () => {
+    const host = R.createGuest('Human');
+    const room = R.createRoom(host);
+    R.seatUser(room, host)!.ready = true;
+    for (let i = 0; i < 3; i++) R.addBot(room, 'hard');
+    R.startGame(room);
+    let t = 0;
+    let offersToPerson = 0;
+    let waits = 0;
+    const seen = new Map<number, number>();
+    for (let i = 0; i < 40_000 && room.status === 'playing'; i++) {
+      const g = room.game!;
+      const offer = g.tradeOffers.find((o) => o.to.includes(host.id) && !o.responses[host.id]);
+      if (offer && !seen.has(offer.id)) seen.set(offer.id, t);
+      // The person takes 3 s to answer; meanwhile the bot waits.
+      if (offer && t - seen.get(offer.id)! >= 3000) {
+        offersToPerson++;
+        R.act(room, host.id, { type: 'respondTrade', offerId: offer.id, response: 'decline' });
+      } else if (waitingOn(g).includes(host.id)) {
+        const a = autoAction(g, Math.random)!;
+        R.act(room, a.pid, a.action);
+      } else {
+        t += R.BOT_DELAY_MS;
+        if (!R.botTick(room, t)) waits++;
+      }
+    }
+    expect(room.status).toBe('finished');
+    expect(offersToPerson).toBeGreaterThan(0);
+    expect(waits).toBeGreaterThan(0);
+  });
+
   it('cannot be added once the game has started', () => {
     const { room } = lobbyWithBots(2);
     R.startGame(room);

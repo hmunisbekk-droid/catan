@@ -20,7 +20,7 @@ export function Players({ game }: { game: GameView }) {
               <span className="swatch" style={{ background: c.fill, borderColor: c.stroke }} aria-label={p.color} />
               <b className="pname">{p.name}</b>
               {p.id === game.me && <span className="tag">you</span>}
-              {seat?.bot && <span className="tag" title="Computer player">🤖</span>}
+              {seat?.bot && <span className="tag" title={`Computer player (${seat.botLevel ?? 'normal'})`}>🤖</span>}
               {!online && <span className="tag warn">reconnecting…</span>}
               {waiting && <span className="tag">choosing</span>}
             </div>

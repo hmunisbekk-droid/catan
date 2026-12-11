@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { COLORS, MODES, buildGeometry, generateScenario, type GameSettings } from '@hex/engine';
+import { BOT_LEVELS as LEVELS, COLORS, MODES, buildGeometry, generateScenario, type BotLevel, type GameSettings } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR } from '../ui';
 import { BoardSvg } from './Board';
 import { ChatPanel } from './Chat';
 
+const LEVEL_LABEL: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+
 export function Lobby({ me, onExit }: { me: string; onExit: () => void }) {
   const { room, emit } = useStore();
   const [copied, setCopied] = useState(false);
+  const [newLevel, setNewLevel] = useState<BotLevel>('normal');
   const settings = room!.settings;
   const previewSeed = useMemo(() => {
     let x = 12345;
@@ -56,6 +59,16 @@ export function Lobby({ me, onExit }: { me: string; onExit: () => void }) {
               <span className="swatch" style={{ background: PLAYER_COLOR[s.color].fill, borderColor: PLAYER_COLOR[s.color].stroke }} />
               <b>{s.name}</b>
               {s.bot && <span className="tag">🤖 bot</span>}
+              {s.bot &&
+                (isHost ? (
+                  <select className="bot-level" aria-label={`Difficulty for ${s.name}`} value={s.botLevel ?? 'normal'} onChange={(e) => emit('room:botLevel', { playerId: s.id, level: e.target.value })}>
+                    {LEVELS.map((l) => (
+                      <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="tag">{LEVEL_LABEL[s.botLevel ?? 'normal']}</span>
+                ))}
               {s.id === room.hostId && <span className="tag">host</span>}
               {!s.connected && <span className="tag warn">offline</span>}
               <span className={`tag ${s.ready ? 'ok' : ''}`}>{s.ready ? 'Ready' : 'Not ready'}</span>
@@ -70,13 +83,21 @@ export function Lobby({ me, onExit }: { me: string; onExit: () => void }) {
         </ul>
         {isHost && room.seats.length < 4 && (
           <div className="row gap wrap" style={{ marginBottom: 12 }}>
-            <button onClick={() => emit('room:addBot')}>🤖 Add bot</button>
+            <label className="row gap small">
+              Difficulty
+              <select aria-label="New bot difficulty" value={newLevel} onChange={(e) => setNewLevel(e.target.value as BotLevel)}>
+                {LEVELS.map((l) => (
+                  <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
+                ))}
+              </select>
+            </label>
+            <button onClick={() => emit('room:addBot', { level: newLevel })}>🤖 Add bot</button>
             {room.seats.length < 3 && (
-              <button onClick={() => Array.from({ length: 3 - room.seats.length }, () => emit('room:addBot'))}>
+              <button onClick={() => Array.from({ length: 3 - room.seats.length }, () => emit('room:addBot', { level: newLevel }))}>
                 Fill with bots ({3 - room.seats.length})
               </button>
             )}
-            <span className="muted small">Bots play their own turns. Not enough people? Add bots to start now.</span>
+            <span className="muted small">Bots play their own turns. Easy bots make loose choices; hard bots trade with you, chase Longest Road and target the leader.</span>
           </div>
         )}
 

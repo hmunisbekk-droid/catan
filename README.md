@@ -37,11 +37,19 @@ On CI, Playwright's own Chromium is used instead (`npx playwright install chromi
 Set `E2E_DEBUG=1` to print each move the test driver makes.
 
 **Bots.** When there aren't enough people, the host can add computer players in the lobby
-("🤖 Add bot" or "Fill with bots"). Bots run on the server (`packages/engine/src/bot.ts`),
-see only what a person in their seat could see, build greedily toward the closest
-settlement, city or road, trade with the bank to finish a build, and accept a trade offer
-only when it helps them and the offerer isn't about to win. They never offer trades or
-vote. They move every 0.8 s (`BOT_DELAY_MS`) and pause while no person is connected.
+("🤖 Add bot" or "Fill with bots") and pick each bot's difficulty. Bots run on the server
+(`packages/engine/src/bot.ts`) and see only what a person in their seat could see.
+- **Normal** builds greedily toward the closest settlement, city or road, trades with the
+  bank to finish a build, and accepts an offer only when it helps and the offerer isn't
+  about to win.
+- **Easy** makes noisier choices, trades less, and accepts most offers that help it.
+- **Hard** favours scarce resources when settling, offers 1-for-1 trades to players who
+  aren't close to winning (waiting up to 8 s for answers, `BOT_TRADE_WAIT_MS`), chases
+  Longest Road when it is close, and aims the robber and steals at the leader.
+
+In 90 simulated three-bot games hard won 57, normal 25 and easy 8
+(`packages/engine/test/bot-levels.test.ts`). Bots never vote. They move every 0.8 s
+(`BOT_DELAY_MS`) and pause while no person is connected.
 
 **Disconnects (FR-6.2).** A disconnected player's turn is played automatically after 60 s.
 Their seat is held for 5 minutes; then the players still connected vote to wait 5 more

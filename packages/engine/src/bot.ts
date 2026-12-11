@@ -1,16 +1,46 @@
 import { geometryFor } from './geometry';
-import { legalCities, legalRoads, legalSettlements, legalShips, player, randInt, victoryPoints } from './rules';
+import { legalCities, legalRoads, legalSettlements, legalShips, longestRoute, player, randInt, victoryPoints } from './rules';
 import { WONDERS } from './scenarios';
 import { legalMoves, type LegalMoves } from './view';
 import { COSTS, PRODUCES, RESOURCES, handTotal, type Action, type GameState, type Hand, type Resource, type Rng } from './types';
 
 /**
- * A simple computer player. It plays by the same rules as everyone else and only
- * looks at what a person in its seat could see: its own hand, the board and public
- * counts. It builds greedily (city, then settlement, then development cards and
- * roads), trades with the bank to finish a build, never offers trades, and accepts
- * an offer only when it helps and the offerer is not close to winning.
+ * Computer players. They play by the same rules as everyone else and only look at
+ * what a person in their seat could see: their own hand, the board and public counts.
+ *
+ * - normal: builds greedily (city, then settlement, then development cards and
+ *   roads), trades with the bank to finish a build, never offers trades, and accepts
+ *   an offer only when it helps and the offerer is not close to winning.
+ * - easy: the same, but with noisy choices, fewer trades and no development cards
+ *   unless its hand is large. It accepts most offers that help it.
+ * - hard: values scarce resources when settling, offers 1-for-1 trades to players
+ *   who are not close to winning, waits for answers, pushes for Longest Road when
+ *   it is close, and aims the robber and steals at the leader.
  */
+
+export type BotLevel = 'easy' | 'normal' | 'hard';
+export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard'];
+
+/** What a bot remembers between moves (kept by the server, per bot). */
+export interface BotMemory {
+  /** Turn on which it last offered a trade (at most one offer per turn). */
+  offerTurn?: number;
+  offeredAt?: number;
+}
+
+export interface BotOptions {
+  level?: BotLevel;
+  memory?: BotMemory;
+  now?: number;
+  /** How long a hard bot waits for answers to its offer. */
+  tradeWaitMs?: number;
+}
+
+/** A move, 'wait' (for answers to its trade offer), or null when it has nothing to do. */
+export type BotMove = Action | 'wait' | null;
+
+// The level of the bot being asked; set for the length of one synchronous botAction call.
+let level: BotLevel = 'normal';
 
 const PIPS: Record<number, number> = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 type Cost = Partial<Hand>;
@@ -22,7 +52,7 @@ function best<T>(items: T[], score: (t: T) => number, rng: Rng): T | undefined {
   let top: T[] = [];
   let topScore = -Infinity;
   for (const it of items) {
-    const sc = score(it);
+    const sc = score(it) + (level === 'easy' ? rng() * 6 : 0);
     if (sc > topScore + 1e-9) {
       top = [it];
       topScore = sc;
@@ -31,9 +61,24 @@ function best<T>(items: T[], score: (t: T) => number, rng: Rng): T | undefined {
   return top.length ? top[randInt(rng, top.length)] : undefined;
 }
 
+/** Total pips per resource on the board; hard bots value rare resources more. */
+function scarcity(s: GameState): Record<Resource, number> {
+  const geo = geometryFor(s);
+  const pips: Record<Resource, number> = { brick: 0, lumber: 0, wool: 0, grain: 0, ore: 0 };
+  for (const h of Object.values(geo.hexes)) {
+    const r = PRODUCES[h.terrain];
+    if (r && h.number) pips[r] += PIPS[h.number] ?? 0;
+  }
+  const avg = RESOURCES.reduce((n, r) => n + pips[r], 0) / RESOURCES.length || 1;
+  const out = {} as Record<Resource, number>;
+  for (const r of RESOURCES) out[r] = Math.min(1.6, Math.max(0.7, Math.sqrt(avg / Math.max(1, pips[r]))));
+  return out;
+}
+
 /** How much a corner produces for the bot, favouring resources it lacks. */
 function cornerValue(s: GameState, pid: string, corner: string): number {
   const geo = geometryFor(s);
+  const rare = level === 'hard' ? scarcity(s) : null;
   const owned = new Set<Resource>();
   for (const [c, b] of Object.entries(s.buildings)) {
     if (b.owner !== pid) continue;
@@ -49,7 +94,7 @@ function cornerValue(s: GameState, pid: string, corner: string): number {
     const r = PRODUCES[hex.terrain];
     if (hex.terrain === 'gold' && hex.number) v += (PIPS[hex.number] ?? 0) * 1.2;
     if (!r || !hex.number) continue;
-    const pips = PIPS[hex.number] ?? 0;
+    const pips = (PIPS[hex.number] ?? 0) * (rare ? rare[r] : 1);
     v += s.board.robberHex === h ? pips * 0.3 : pips;
     if (!owned.has(r) && !here.has(r)) v += 1.5;
     here.add(r);
@@ -137,7 +182,10 @@ function robberHex(s: GameState, pid: string, options: string[], rng: Rng): stri
           if (!b) continue;
           const w = b.type === 'city' ? 2 : 1;
           if (b.owner === pid) v -= 10 * w;
-          else v += w * (1 + victoryPoints(s, b.owner, false) / 3);
+          else {
+            const vp = victoryPoints(s, b.owner, false);
+            v += w * (level === 'hard' ? 1 + (vp / s.vpTarget) ** 2 * 8 : 1 + vp / 3);
+          }
         }
         for (const e of geo.hexEdges[h] ?? []) {
           const ship = s.ships[e];
@@ -164,8 +212,33 @@ function ownWonder(s: GameState, pid: string) {
   return entry ? WONDERS[entry[0]].level : null;
 }
 
-/** The bot's next move, or null when it has nothing to do right now. */
-export function botAction(s: GameState, pid: string, rng: Rng): Action | null {
+/** Whether a bot takes a trade offer (or counter-offer) made to it. */
+function acceptsOffer(s: GameState, pid: string, offer: GameState['tradeOffers'][number], rng: Rng): boolean {
+  const hand = player(s, pid).hand;
+  if (!canPay(hand, offer.receive)) return false;
+  const g = goal(s, pid);
+  const after = { ...hand };
+  for (const r of RESOURCES) after[r] += offer.give[r] - offer.receive[r];
+  const helps = missing(after, g) < missing(hand, g);
+  const vp = victoryPoints(s, offer.from, false);
+  if (level === 'easy') return helps || rng() < 0.2;
+  if (level === 'normal') return helps && vp < s.vpTarget - 2;
+  // Hard: never gives more cards than it gets, and never helps someone near the end.
+  return helps && handTotal(offer.give) >= handTotal(offer.receive) && vp < s.vpTarget - 3;
+}
+
+/** The bot's next move: an action, 'wait' (for trade answers), or null when it has nothing to do. */
+export function botAction(s: GameState, pid: string, rng: Rng, opts: BotOptions = {}): BotMove {
+  const prev = level;
+  level = opts.level ?? 'normal';
+  try {
+    return decide(s, pid, rng, opts);
+  } finally {
+    level = prev;
+  }
+}
+
+function decide(s: GameState, pid: string, rng: Rng, opts: BotOptions): BotMove {
   if (s.phase === 'ended') return null;
   const p = player(s, pid);
   const hand = p.hand;
@@ -182,14 +255,8 @@ export function botAction(s: GameState, pid: string, rng: Rng): Action | null {
 
   // Trade offers made to the bot on someone else's turn.
   const offer = s.tradeOffers.find((o) => o.to.includes(pid) && !o.responses[pid] && o.from !== pid);
-  if (offer && !mine) {
-    const legal = legalMoves(s, pid);
-    const g = goal(s, pid);
-    const after = { ...hand };
-    for (const r of RESOURCES) after[r] += offer.give[r] - offer.receive[r];
-    const helps = canPay(hand, offer.receive) && missing(after, g) < missing(hand, g);
-    const offererClose = victoryPoints(s, offer.from, false) >= s.vpTarget - 2;
-    return { type: 'respondTrade', offerId: offer.id, response: helps && !offererClose ? 'accept' : 'decline' };
+  if (offer && (!mine || offer.counterTo !== null)) {
+    return { type: 'respondTrade', offerId: offer.id, response: acceptsOffer(s, pid, offer, rng) ? 'accept' : 'decline' };
   }
   if (!mine) return null;
 
@@ -213,23 +280,32 @@ export function botAction(s: GameState, pid: string, rng: Rng): Action | null {
       return { type: 'moveRobber', hex: robberHex(s, pid, options, rng) };
     }
     case 'steal': {
-      const target = best(s.robber!.candidates, (id) => victoryPoints(s, id, false) * 2 + handTotal(player(s, id).hand) / 4, rng)!;
+      const weight = level === 'hard' ? 10 : 2;
+      const target = best(s.robber!.candidates, (id) => victoryPoints(s, id, false) * weight + handTotal(player(s, id).hand) / 4, rng)!;
       const clothy = s.mode === 'weavers' && player(s, target).cloth > 0;
       return { type: 'steal', target, ...(clothy && handTotal(player(s, target).hand) === 0 ? { take: 'cloth' as const } : {}) };
     }
     case 'main':
-      return mainMove(s, pid, legal, rng);
+      return mainMove(s, pid, legal, rng, opts);
   }
   return null;
 }
 
-function mainMove(s: GameState, pid: string, legal: LegalMoves, rng: Rng): Action {
+function mainMove(s: GameState, pid: string, legal: LegalMoves, rng: Rng, opts: BotOptions): Action | 'wait' {
   const p = player(s, pid);
   const hand = p.hand;
 
-  // Answer counter-offers to the bot's own (never made) offers, and clear its old offers.
+  // The bot's own offer: take the first acceptance (from whoever is furthest behind),
+  // give up when everyone has answered or the wait is over, otherwise wait.
   const own = s.tradeOffers.find((o) => o.from === pid);
-  if (own) return { type: 'cancelTrade', offerId: own.id };
+  if (own) {
+    const yes = own.to.filter((id) => own.responses[id] === 'accept' && canPay(player(s, id).hand, own.receive));
+    if (yes.length) return { type: 'confirmTrade', offerId: own.id, with: best(yes, (id) => -victoryPoints(s, id, false), rng)! };
+    const allAnswered = own.to.every((id) => own.responses[id]);
+    const waited = (opts.now ?? 0) - (opts.memory?.offeredAt ?? 0);
+    if (level !== 'hard' || allAnswered || !opts.memory || waited >= (opts.tradeWaitMs ?? 10_000)) return { type: 'cancelTrade', offerId: own.id };
+    return 'wait';
+  }
 
   if (s.turn.freeRoads) {
     if (legal.roads.length) return { type: 'placeRoad', edge: best(legal.roads, (e) => edgeValue(s, pid, e), rng)! };
@@ -262,6 +338,36 @@ function mainMove(s: GameState, pid: string, legal: LegalMoves, rng: Rng): Actio
   }
   if (playable(s, pid, 'knight') && (p.knightsPlayed >= 2 || rng() < 0.5)) return { type: 'playDevCard', card: 'knight' };
 
+  if (level === 'easy' && rng() < 0.25) return { type: 'endTurn' };
+
+  // Hard: push for Longest Road when it is within reach and the goal can spare the cards.
+  if (level === 'hard' && legal.roads.length && p.piecesLeft.roads > 0 && canPay(hand, COSTS.road)) {
+    const mineLen = longestRoute(s, pid);
+    const holder = s.longest.holder;
+    const target = holder ? longestRoute(s, holder) : 4;
+    const spare = { ...hand };
+    for (const r of RESOURCES) spare[r] -= (COSTS.road as Cost)[r] ?? 0;
+    if (holder !== pid && mineLen >= 3 && mineLen + 2 >= target && missing(spare, g) <= missing(hand, g)) {
+      const longer = (e: string) => longestRoute({ ...s, roads: { ...s.roads, [e]: pid } }, pid);
+      const e = best(legal.roads, (x) => longer(x) * 10 + edgeValue(s, pid, x), rng)!;
+      if (longer(e) > mineLen) return { type: 'placeRoad', edge: e };
+    }
+  }
+
+  // Hard: offer one spare card for one missing card, once a turn, to players not close to winning.
+  const mem = opts.memory;
+  const canTrade = !(s.settings.separatePhases && s.turn.built);
+  if (level === 'hard' && mem && canTrade && mem.offerTurn !== s.turn.number) {
+    const short = RESOURCES.filter((r) => hand[r] < (g[r] ?? 0));
+    const spareRes = RESOURCES.filter((r) => hand[r] > (g[r] ?? 0)).sort((a, b) => hand[b] - (g[b] ?? 0) - (hand[a] - (g[a] ?? 0)));
+    const partners = s.players.filter((o) => o.id !== pid && handTotal(o.hand) > 0 && victoryPoints(s, o.id, false) < s.vpTarget - 3).map((o) => o.id);
+    if (short.length && short.length <= 2 && spareRes.length && partners.length) {
+      mem.offerTurn = s.turn.number;
+      mem.offeredAt = opts.now ?? 0;
+      return { type: 'offerTrade', give: { [spareRes[0]]: 1 }, receive: { [short[0]]: 1 }, to: partners };
+    }
+  }
+
   // Roads/ships toward new spots, when there is nowhere to settle yet.
   const settledSpots = legal.settlements.length;
   if (!settledSpots && legal.roads.length && canPay(hand, COSTS.road) && p.piecesLeft.roads > 0)
@@ -271,13 +377,14 @@ function mainMove(s: GameState, pid: string, legal: LegalMoves, rng: Rng): Actio
 
   // One bank trade that brings the goal closer, giving only spare cards.
   const need = RESOURCES.filter((r) => hand[r] < (g[r] ?? 0) && s.bank[r] > 0);
-  if (need.length) {
+  if (need.length && canTrade && !(level === 'easy' && rng() < 0.5)) {
     const give = RESOURCES.find((r) => hand[r] - (g[r] ?? 0) >= legal.rates[r]);
     if (give) return { type: 'bankTrade', give, receive: need[0] };
   }
 
   const wantsKnights = legal.canAttackFortress && warships < 4;
-  if (s.devDeck.length && canPay(hand, COSTS.devCard) && (g === COSTS.devCard || wantsKnights || handTotal(hand) > 7))
+  const wantsCards = level === 'easy' ? handTotal(hand) > 7 : g === COSTS.devCard || wantsKnights || handTotal(hand) > (level === 'hard' ? 6 : 7);
+  if (s.devDeck.length && canPay(hand, COSTS.devCard) && wantsCards)
     return { type: 'buyDevCard' };
   return { type: 'endTurn' };
 }

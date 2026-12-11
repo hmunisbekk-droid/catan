@@ -7,6 +7,7 @@ import {
   createGame,
   victoryPoints,
   waitingOn,
+  type Action,
   type GameState,
   type Mode,
   type Rng,
@@ -54,7 +55,7 @@ function play(mode: Mode, seed: number, bots: string[], n = 4, maxActions = 6000
       const a = botAction(s, pid, rng);
       expect(a, `bot ${pid} had no move in phase ${s.phase}`).not.toBeNull();
       try {
-        s = applyAction(s, pid, a!, rng, 0);
+        s = applyAction(s, pid, a as Action, rng, 0);
         continue;
       } catch (e) {
         illegal++;
