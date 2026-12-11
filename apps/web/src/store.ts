@@ -91,8 +91,8 @@ export const useStore = create<Store>((set, get) => ({
   muted: [],
   soundOn: pref('hex-sound', !/Mobi|Android/i.test(navigator.userAgent)),
   reduceMotion: pref('hex-reduce-motion', matchMedia('(prefers-reduced-motion: reduce)').matches),
-  // Automated browsers (the end-to-end tests) get the flat board, whose spots are page elements.
-  board3d: pref('hex-board-3d', !navigator.webdriver && hasWebGL()),
+  // The flat board is the default; the 3D board is an option in settings.
+  board3d: pref('hex-board-3d', false) && hasWebGL(),
   confirmBox: null,
 
   ask(text) {
