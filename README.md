@@ -84,6 +84,24 @@ npm -w apps/server run fixture -- weavers YourNickname   # tribe, weavers, fog, 
 
 Then start the server again and open the printed room link.
 
+## Deploy (permanent link)
+
+`render.yaml` is a [Render](https://render.com) Blueprint for one web service that builds
+the web app and runs the game server (real-time play included):
+
+1. Sign in to Render with GitHub.
+2. New → Blueprint → pick this repository → Apply.
+3. The game is live at `https://hex-settlers-xxxx.onrender.com` (shown in the dashboard).
+   Every push to `main` redeploys it.
+
+The Blueprint uses the **free** plan: it sleeps after about 15 minutes without visitors
+(the first visit then takes about a minute), and saved games are lost on each restart or
+redeploy. For an always-on server that keeps games, switch to the **starter** plan and
+uncomment the disk and `DATA_DIR` lines in `render.yaml`.
+
+Anywhere else, the same two commands work on any Node 20+ host: `npm ci --include=dev &&
+npm run build`, then `npm start` (it listens on `PORT`; `/api/health` is the health check).
+
 ## Layout
 
 | Path | What |

@@ -1,0 +1,25 @@
+# Render Blueprint: one web service that builds the web app and runs the game server.
+# Deploy: render.com → New → Blueprint → pick this repository → Apply.
+services:
+  - type: web
+    name: hex-settlers
+    runtime: node
+    # Free: sleeps after ~15 minutes without visitors (about a minute to wake up),
+    # and saved games are lost when it restarts or redeploys.
+    # For an always-on server that keeps saved games, use "starter" and
+    # uncomment the disk below.
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # With the disk below, also set DATA_DIR so games are saved on it:
+      # - key: DATA_DIR
+      #   value: /var/data
+    # disk:
+    #   name: game-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

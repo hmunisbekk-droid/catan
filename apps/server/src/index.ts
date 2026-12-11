@@ -67,6 +67,11 @@ app.post('/api/rooms', (req, res) => {
   res.json({ code: room.code, link: `/room/${room.code}` });
 });
 
+/** For the host's health check: the server is up and serving. */
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, rooms: rooms.size, uptime: Math.round(process.uptime()) });
+});
+
 app.get('/api/rooms', (req, res) => {
   const mode = req.query.mode;
   const list = [...rooms.values()]
