@@ -1,3 +1,4 @@
+# Backup for the server's own keep-awake timer (apps/server/src/index.ts).
 # Visits the hosted game every 10 minutes so Render's free plan doesn't put it to sleep
 # (it sleeps after ~15 minutes without visitors). GitHub may run scheduled jobs a few
 # minutes late, and it pauses them after 60 days with no commits to the repository:

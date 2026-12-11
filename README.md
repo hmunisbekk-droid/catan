@@ -99,8 +99,11 @@ the web app and runs the game server (real-time play included):
 
 The Blueprint uses the **free** plan: it sleeps after about 15 minutes without visitors
 (the first visit then takes about a minute), and saved games are lost on each restart or
-redeploy. The `Keep awake` workflow (`.github/workflows/keep-awake.yml`) visits the site
-every 10 minutes to keep it from sleeping; change its URL if you deploy your own copy. For an always-on server that keeps games, switch to the **starter** plan and
+redeploy. To keep it from sleeping, the server visits its own public address every
+10 minutes (Render sets `RENDER_EXTERNAL_URL`); running all month uses about 744 of the
+free plan's 750 monthly hours. The `Keep awake` workflow (`.github/workflows/keep-awake.yml`)
+does the same from GitHub as a backup, when GitHub runs it; change its URL if you deploy your
+own copy. For an always-on server that keeps games, switch to the **starter** plan and
 uncomment the disk and `DATA_DIR` lines in `render.yaml`.
 
 Anywhere else, the same two commands work on any Node 20+ host: `npm ci --include=dev &&
