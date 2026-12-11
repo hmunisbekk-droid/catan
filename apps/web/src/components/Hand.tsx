@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEV_NAMES, RESOURCES, WONDERS, WONDER_LEVELS, type DevCard, type GameView, type Hand, type WonderId } from '@hex/engine';
 import { useStore } from '../store';
-import { COST_LIST, RES_COLOR, RES_ICON, RES_LABEL } from '../ui';
+import { COST_LIST, RES_COLOR, RES_LABEL } from '../ui';
 import { ResIcon } from '../art';
 
 export type Tool = 'road' | 'ship' | 'settlement' | 'city' | 'moveShip' | 'harbor' | null;
@@ -25,7 +25,14 @@ const DIE_PIPS: Record<number, number[][]> = {
   6: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]],
 };
 
-function Die({ n, rolling }: { n: number; rolling: boolean }) {
+function Die({ n: final, rolling }: { n: number; rolling: boolean }) {
+  const [face, setFace] = useState(final);
+  useEffect(() => {
+    if (!rolling) return setFace(final);
+    const t = setInterval(() => setFace(1 + Math.floor(Math.random() * 6)), 70);
+    return () => clearInterval(t);
+  }, [rolling, final]);
+  const n = rolling ? face : final;
   return (
     <svg viewBox="0 0 30 30" className={`die ${rolling ? 'rolling' : ''}`} aria-label={`Die showing ${n}`}>
       <defs>
@@ -71,7 +78,7 @@ export function HandBar({
   useEffect(() => {
     if (!diceKey || reduceMotion) return;
     setRolling(true);
-    const t = setTimeout(() => setRolling(false), 600);
+    const t = setTimeout(() => setRolling(false), 650);
     return () => clearTimeout(t);
   }, [diceKey, reduceMotion]);
 
@@ -127,7 +134,7 @@ export function HandBar({
     <footer className="handbar">
       <div className="hand" aria-label="Your resources">
         {RESOURCES.map((r) => (
-          <div key={r} className={`rcard ${hand[r] ? '' : 'zero'}`} title={RES_LABEL[r]}>
+          <div key={r} className={`rcard ${hand[r] ? '' : 'zero'} ${gain?.[r] && !reduceMotion ? 'bump' : ''}`} title={RES_LABEL[r]}>
             <span className="rcard-art" style={{ background: `radial-gradient(circle at 50% 35%, #fffaf0 0%, ${RES_COLOR[r]} 140%)` }}>
               <ResIcon r={r} size={34} />
             </span>
@@ -191,7 +198,7 @@ export function HandBar({
           {me.heldHarbors.length > 0 && (
             <button className={`build-btn ${tool === 'harbor' ? 'selected' : ''}`} disabled={!main || !legal?.harborSpots.length} onClick={() => setTool(tool === 'harbor' ? null : 'harbor')}>
               <span>Place harbor</span>
-              <small>{me.heldHarbors[0] === 'any' ? '3:1' : `2:1 ${RES_ICON[me.heldHarbors[0]]}`}{legal?.harborSpots.length ? '' : ' · no spot yet'}</small>
+              <small>{me.heldHarbors[0] === 'any' ? '3:1' : <>2:1 <ResIcon r={me.heldHarbors[0]} size={14} /></>}{legal?.harborSpots.length ? '' : ' · no spot yet'}</small>
             </button>
           )}
           {!myWonder &&

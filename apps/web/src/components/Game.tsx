@@ -9,22 +9,7 @@ import { SidePanel } from './Chat';
 import { Dialogs } from './Dialogs';
 import { TradePanel } from './Trade';
 import { Results } from './Results';
-
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = 660;
-    g.gain.setValueAtTime(0.15, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.35);
-  } catch {
-    /* audio unavailable */
-  }
-}
+import { play, useGameSounds } from '../sound';
 
 export function statusText(g: GameView, me: string | null): string {
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?';
@@ -67,6 +52,8 @@ export function Game({ onExit }: { onExit: () => void }) {
   const myTurn = me !== null && g.turn.active === me;
   const free = g.turn.freeRoads > 0;
 
+  useGameSounds(g);
+
   // Reset tool when the situation changes.
   useEffect(() => {
     setTool(null);
@@ -84,7 +71,7 @@ export function Game({ onExit }: { onExit: () => void }) {
   const prevWaiting = useRef(false);
   useEffect(() => {
     document.title = waitingOnMe ? '● Your turn — Hex Settlers' : 'Hex Settlers';
-    if (waitingOnMe && !prevWaiting.current && soundOn) beep();
+    if (waitingOnMe && !prevWaiting.current && soundOn) setTimeout(() => play('turn'), 300);
     prevWaiting.current = waitingOnMe;
     return () => {
       document.title = 'Hex Settlers';

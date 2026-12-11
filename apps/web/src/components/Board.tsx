@@ -40,10 +40,52 @@ function hexPoints(q: number, r: number) {
 }
 
 /** Mirror about half the tiles so neighbouring tiles of one terrain don't look identical. */
-function flipped(id: string) {
+function hashOf(id: string) {
   let n = 0;
   for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
-  return n % 2 === 1;
+  return n;
+}
+function flipped(id: string) {
+  return hashOf(id) % 2 === 1;
+}
+
+/** Small things floating in open water, so wide seas don't look empty. */
+function SeaDecor({ x, y, kind, flip }: { x: number; y: number; kind: number; flip: boolean }) {
+  const t = `translate(${x},${y}) scale(${flip ? -1.35 : 1.35},1.35)`;
+  switch (kind) {
+    case 0: // rocky islet with foam
+      return (
+        <g transform={t} className="sea-decor">
+          <ellipse cx={0} cy={6} rx={22} ry={8} fill="rgba(255,255,255,0.35)" />
+          <path d="M-16,6 L-10,-6 L-4,-2 L2,-12 L10,-3 L16,6 Z" fill="#7c766b" stroke="#4d4840" strokeWidth={1.2} />
+          <path d="M-10,-6 L-4,-2 L2,-12 L-2,6 Z" fill="#9b958a" />
+          <path d="M2,-12 L10,-3 L6,6 Z" fill="#5f5a51" />
+        </g>
+      );
+    case 1: // gulls
+      return (
+        <g transform={t} className="sea-decor" fill="none" stroke="#f7f3ea" strokeWidth={2} strokeLinecap="round">
+          <path d="M-14,-4 q5,-6 9,0 q4,-6 9,0" />
+          <path d="M4,8 q4,-5 7,0 q3,-5 7,0" />
+        </g>
+      );
+    case 2: // whale tail
+      return (
+        <g transform={t} className="sea-decor">
+          <ellipse cx={0} cy={8} rx={18} ry={5} fill="rgba(255,255,255,0.35)" />
+          <path d="M0,8 C-1,0 -2,-4 -12,-10 C-6,-12 -2,-8 0,-4 C2,-8 6,-12 12,-10 C2,-4 1,0 0,8 Z" fill="#2c4a63" stroke="#1b3043" strokeWidth={1} />
+        </g>
+      );
+    default: // floating barrel
+      return (
+        <g transform={t} className="sea-decor">
+          <ellipse cx={0} cy={5} rx={14} ry={4.5} fill="rgba(255,255,255,0.3)" />
+          <rect x={-9} y={-6} width={18} height={11} rx={4} fill="#8a5a2b" stroke="#4a2f16" strokeWidth={1} />
+          <line x1={-4} y1={-6} x2={-4} y2={5} stroke="#3b3b3b" strokeWidth={1.4} />
+          <line x1={4} y1={-6} x2={4} y2={5} stroke="#3b3b3b" strokeWidth={1.4} />
+        </g>
+      );
+  }
 }
 
 function hexLabel(h: Hex) {
@@ -62,18 +104,28 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
 
   const bounds = useMemo(() => {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    // Fit the land plus a strip of sea (for harbors and ships), not the whole ocean.
+    const add = (x: number, y: number, px: number, py = px) => {
+      minX = Math.min(minX, x - px);
+      maxX = Math.max(maxX, x + px);
+      minY = Math.min(minY, y - py);
+      maxY = Math.max(maxY, y + py);
+    };
+    // Fit the land with its beach, the harbor plaques and the pirate, not the whole ocean.
     const landHexes = hexes.filter((h) => h.terrain !== 'sea');
-    const pad = landHexes.length ? 1.6 : 1;
-    for (const h of landHexes.length ? landHexes : hexes) {
-      const c = hexCenter(h.q, h.r);
-      minX = Math.min(minX, c.x - pad);
-      maxX = Math.max(maxX, c.x + pad);
-      minY = Math.min(minY, c.y - pad);
-      maxY = Math.max(maxY, c.y + pad);
+    if (!landHexes.length) for (const h of hexes) { const c = hexCenter(h.q, h.r); add(c.x, c.y, 1); }
+    for (const h of landHexes) { const c = hexCenter(h.q, h.r); add(c.x, c.y, 1.15, 1.3); }
+    const byId = new Map(hexes.map((h) => [h.id, h]));
+    for (const hb of harbors) {
+      const e = geo.edges[hb.edge];
+      const sea = e?.hexes.map((id) => byId.get(id)).find((h) => h?.terrain === 'sea');
+      if (!sea) continue;
+      const sc = hexCenter(sea.q, sea.r);
+      add(e.x + (sc.x - e.x) * 0.55, e.y + (sc.y - e.y) * 0.55, 0.45);
     }
+    const pirate = game?.board.pirateHex ? byId.get(game.board.pirateHex) : undefined;
+    if (pirate) { const c = hexCenter(pirate.q, pirate.r); add(c.x, c.y, 0.7); }
     return { x: minX * S, y: minY * S, w: (maxX - minX) * S, h: (maxY - minY) * S };
-  }, [hexes]);
+  }, [hexes, harbors, geo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom (desktop) — needs a non-passive listener.
   useEffect(() => {
@@ -206,6 +258,28 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     },
   });
 
+  // Pieces that just appeared get a short drop-in animation. Known pieces are
+  // recorded on the first render, so loading a game in progress animates nothing.
+  const seen = useRef<{ game: string; keys: Set<string>; fresh: Map<string, number> } | null>(null);
+  const now = Date.now();
+  if (game && seen.current?.game !== game.id) seen.current = null;
+  const pieceKeys: string[] = [];
+  const drop = (key: string) => {
+    pieceKeys.push(key);
+    const st = seen.current;
+    if (!st) return '';
+    if (!st.keys.has(key) && !st.fresh.has(key)) st.fresh.set(key, now + 900);
+    const until = st.fresh.get(key);
+    return until && until > now ? 'drop' : '';
+  };
+  useEffect(() => {
+    if (!game) return;
+    const st = seen.current ?? { game: game.id, keys: new Set<string>(), fresh: new Map<string, number>() };
+    st.keys = new Set(pieceKeys);
+    for (const [k, t] of st.fresh) if (t < Date.now()) st.fresh.delete(k);
+    seen.current = st;
+  });
+
   const layers: ReactNode[] = [];
 
   // Coastline: shallow water and a sandy beach under every land hex.
@@ -251,6 +325,17 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
         {h.number && <NumberToken x={c.x * S} y={(c.y + 0.08) * S} n={h.number} />}
       </g>,
     );
+  }
+
+  // Decorations on some open-sea hexes (not under harbors or the pirate).
+  const harborSeas = new Set(harbors.flatMap((hb) => geo.edges[hb.edge]?.hexes ?? []));
+  for (const h of hexes) {
+    if (h.terrain !== 'sea' || harborSeas.has(h.id) || h.id === game?.board.pirateHex) continue;
+    const n = hashOf(h.id + 'decor');
+    if (n % 7 > 1) continue;
+    const c = hexCenter(h.q, h.r);
+    const ox = ((n >> 4) % 30) - 15, oy = ((n >> 9) % 24) - 12;
+    layers.push(<SeaDecor key={`d${h.id}`} x={c.x * S + ox} y={c.y * S + oy} kind={(n >> 14) % 4} flip={!!((n >> 18) & 1)} />);
   }
 
   // Harbors: two wooden piers to a plaque out at sea.
@@ -357,12 +442,12 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     if (game.board.robberHex) {
       const h = geo.hexes[game.board.robberHex];
       const c = hexCenter(h.q, h.r);
-      layers.push(<RobberFigure key="robber" x={(c.x + 0.42) * S} y={(c.y + 0.1) * S} />);
+      layers.push(<g key={`robber${game.board.robberHex}`} className={drop(`robber${game.board.robberHex}`)}><RobberFigure x={(c.x + 0.42) * S} y={(c.y + 0.1) * S} /></g>);
     }
     if (game.board.pirateHex && geo.hexes[game.board.pirateHex]) {
       const h = geo.hexes[game.board.pirateHex];
       const c = hexCenter(h.q, h.r);
-      layers.push(<PirateShip key="pirate" x={c.x * S} y={c.y * S} />);
+      layers.push(<g key={`pirate${game.board.pirateHex}`} className={drop(`pirate${game.board.pirateHex}`)}><PirateShip x={c.x * S} y={c.y * S} /></g>);
     }
     // Roads
     for (const [eid, owner] of Object.entries(game.roads)) {
@@ -371,7 +456,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       const sx = a.x + (b.x - a.x) * 0.15, sy = a.y + (b.y - a.y) * 0.15;
       const ex = a.x + (b.x - a.x) * 0.85, ey = a.y + (b.y - a.y) * 0.85;
       layers.push(
-        <g key={`r${eid}`} className="road">
+        <g key={`r${eid}`} className={`road ${drop(`r${eid}`)}`}>
           <Road x1={sx * S} y1={sy * S} x2={ex * S} y2={ey * S} color={pc.fill} stroke={pc.stroke} />
         </g>,
       );
@@ -393,7 +478,9 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
           {...(pick && onShip ? a11yClick(() => onShip(eid)) : {})}
         >
           {(pick || sel) && <ellipse cx={0} cy={4} rx={26} ry={14} className="ship-ring" />}
-          <Ship color={pc.fill} stroke={pc.stroke} warship={sh.warship} />
+          <g className={drop(`s${eid}${sh.warship ? 'w' : ''}`)}>
+            <Ship color={pc.fill} stroke={pc.stroke} warship={sh.warship} />
+          </g>
         </g>,
       );
     }
@@ -410,7 +497,9 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
           aria-label={`${b.type} — ${cornerLabel(cid)}`}
           {...(target && onCorner ? a11yClick(() => onCorner(cid)) : {})}
         >
-          {b.type === 'settlement' ? <Settlement x={x} y={y} color={pc.fill} stroke={pc.stroke} /> : <City x={x} y={y} color={pc.fill} stroke={pc.stroke} />}
+          <g key={b.type} className={drop(`b${cid}${b.type}`)}>
+            {b.type === 'settlement' ? <Settlement x={x} y={y} color={pc.fill} stroke={pc.stroke} /> : <City x={x} y={y} color={pc.fill} stroke={pc.stroke} />}
+          </g>
           {target && <circle cx={x} cy={y} r={20} className="pulse" />}
         </g>,
       );

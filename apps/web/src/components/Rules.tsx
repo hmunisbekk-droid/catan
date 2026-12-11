@@ -1,14 +1,38 @@
 import { navigate } from '../nav';
-import { COST_LIST, RES_ICON, TERRAIN } from '../ui';
+import { COST_LIST, TERRAIN } from '../ui';
+import { BoardDefs, HEX_PATH, ResIcon, hasTerrainArt } from '../art';
 import { MODES, RESOURCES, PRODUCES, WONDERS, type Hand, type WonderId } from '@hex/engine';
 
-const costText = (c: Partial<Hand>) => RESOURCES.flatMap((r) => Array(c[r] ?? 0).fill(RES_ICON[r])).join(' ');
+const costText = (c: Partial<Hand>) => (
+  <span className="res-list">
+    {RESOURCES.flatMap((r) => Array.from({ length: c[r] ?? 0 }, (_, i) => <ResIcon key={r + i} r={r} size={20} title={r} />))}
+  </span>
+);
+
+/** A small hex tile drawn with the board's own terrain art. */
+function TerrainTile({ t }: { t: keyof typeof TERRAIN }) {
+  return (
+    <svg viewBox="-62 -62 124 124" className="terrain-tile" aria-hidden="true">
+      {hasTerrainArt(t) ? (
+        <g clipPath="url(#hexclip)">
+          <use href={`#t-${t}`} />
+        </g>
+      ) : (
+        <path d={HEX_PATH} fill={t === 'sea' ? 'url(#ocean)' : TERRAIN[t].fill} />
+      )}
+      <path d={HEX_PATH} fill="none" stroke="rgba(70,45,20,0.5)" strokeWidth={3} />
+    </svg>
+  );
+}
 
 export function Rules() {
   return (
     <main className="rules">
       <button onClick={() => navigate('/')}>← Home</button>
       <h1>How to play Hex Settlers</h1>
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+        <BoardDefs />
+      </svg>
 
       <section className="card">
         <h2>Goal</h2>
@@ -24,11 +48,9 @@ export function Rules() {
         <ul className="terrain-list">
           {(Object.keys(TERRAIN) as (keyof typeof TERRAIN)[]).map((t) => (
             <li key={t}>
-              <span className="swatch big" style={{ background: TERRAIN[t].fill }}>
-                {TERRAIN[t].icon}
-              </span>
+              <TerrainTile t={t} />
               {TERRAIN[t].label} →{' '}
-              {PRODUCES[t] ? `${RES_ICON[PRODUCES[t]!]} ${PRODUCES[t]}` : t === 'gold' ? 'any resource of your choice' : 'nothing'}
+              {PRODUCES[t] ? <><ResIcon r={PRODUCES[t]!} size={20} /> {PRODUCES[t]}</> : t === 'gold' ? 'any resource of your choice' : 'nothing'}
             </li>
           ))}
         </ul>
