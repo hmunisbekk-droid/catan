@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ensureSession, signIn, type Session } from '../api';
 import { navigate } from '../nav';
+import { HEX_PATH } from '../site';
 import { useStore } from '../store';
 import { Lobby } from './Lobby';
 import { Game } from './Game';
@@ -58,7 +59,7 @@ export function RoomPage({ code, spectate }: { code: string; spectate: boolean }
       <main className="center">
         <div className="card home-card">
           <h2>Room {code} not found</h2>
-          <button onClick={() => navigate('/')}>Back home</button>
+          <button onClick={() => navigate(HEX_PATH)}>Back home</button>
         </div>
       </main>
     );
@@ -68,7 +69,7 @@ export function RoomPage({ code, spectate }: { code: string; spectate: boolean }
 
   const exit = () => {
     leave();
-    navigate('/');
+    navigate(HEX_PATH);
   };
 
   if (room.status === 'lobby' || !game) return <Lobby me={session.id} onExit={exit} />;

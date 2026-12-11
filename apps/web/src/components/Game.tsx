@@ -76,11 +76,11 @@ export function Game({ onExit }: { onExit: () => void }) {
   const waitingOnMe = !!me && (myTurn || g.pendingDiscards[me] !== undefined || g.pendingGold[me] !== undefined) && g.phase !== 'ended';
   const prevWaiting = useRef(false);
   useEffect(() => {
-    document.title = waitingOnMe ? '● Your turn — Hex Settlers' : 'Hex Settlers';
+    document.title = waitingOnMe ? '● Your turn — Hex Settlers · Nastolki.uz' : 'Hex Settlers · Nastolki.uz';
     if (waitingOnMe && !prevWaiting.current && soundOn) setTimeout(() => play('turn'), 300);
     prevWaiting.current = waitingOnMe;
     return () => {
-      document.title = 'Hex Settlers';
+      document.title = 'Hex Settlers · Nastolki.uz';
     };
   }, [waitingOnMe, soundOn]);
 

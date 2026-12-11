@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MODES, type Mode } from '@hex/engine';
 import { api, getSession, setSession, signIn, type Session } from '../api';
 import { navigate } from '../nav';
+import { BRAND, HEX_PATH } from '../site';
 
 interface PublicRoom {
   code: string;
@@ -27,6 +28,10 @@ export function Home() {
   const [error, setError] = useState('');
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
   const [games, setGames] = useState<FinishedGame[]>([]);
+
+  useEffect(() => {
+    document.title = `Hex Settlers · ${BRAND.name}`;
+  }, []);
 
   useEffect(() => {
     const load = () => api<PublicRoom[]>('/api/rooms?public=true').then(setRooms).catch(() => {});
@@ -79,6 +84,11 @@ export function Home() {
 
   return (
     <main className="home">
+      <nav className="crumbs">
+        <a href="/" onClick={(e) => (e.preventDefault(), navigate('/'))}>
+          ← {BRAND.name}
+        </a>
+      </nav>
       <header className="home-hero">
         <svg viewBox="0 0 100 100" className="logo" aria-hidden>
           <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#d9a441" stroke="#6b4a12" strokeWidth="4" />
@@ -124,7 +134,7 @@ export function Home() {
         </div>
         {error && <p className="error">{error}</p>}
         <p className="small">
-          <a href="/rules" onClick={(e) => (e.preventDefault(), navigate('/rules'))}>
+          <a href={`${HEX_PATH}/rules`} onClick={(e) => (e.preventDefault(), navigate(`${HEX_PATH}/rules`))}>
             How to play →
           </a>
         </p>

@@ -1,6 +1,8 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Home } from './components/Home';
+import { Portal } from './components/Portal';
+import { HEX_PATH } from './site';
 import { RoomPage } from './components/RoomPage';
 import { Rules } from './components/Rules';
 import { ConfirmModal, Toasts } from './components/Toasts';
@@ -14,9 +16,18 @@ function App() {
     return () => window.removeEventListener('popstate', on);
   }, []);
   const room = path.match(/^\/room\/([A-Za-z0-9]{6})/);
+  const page = room ? (
+    <RoomPage code={room[1].toUpperCase()} spectate={location.search.includes('spectate')} />
+  ) : path === `${HEX_PATH}/rules` || path === '/rules' ? (
+    <Rules />
+  ) : path === HEX_PATH || path === `${HEX_PATH}/` ? (
+    <Home />
+  ) : (
+    <Portal />
+  );
   return (
     <>
-      {room ? <RoomPage code={room[1].toUpperCase()} spectate={location.search.includes('spectate')} /> : path === '/rules' ? <Rules /> : <Home />}
+      {page}
       <Toasts />
       <ConfirmModal />
     </>

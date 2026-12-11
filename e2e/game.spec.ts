@@ -19,9 +19,23 @@ test('home, rules page and lobby options', async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'Start game' })).toBeDisabled();
 });
 
-test('bad room codes and nicknames are refused', async ({ browser }) => {
+test('the Nastolki.uz front page lists the games and opens one', async ({ browser }) => {
   const page = await newPlayer(browser);
   await page.goto('/');
+  await expect(page).toHaveTitle(/Nastolki\.uz/);
+  await expect(page.getByRole('heading', { name: 'Nastolki.uz', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hex Settlers' })).toBeVisible();
+  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await expect(page).toHaveURL(/\/hex-settlers$/);
+  await expect(page.getByPlaceholder('3–16 characters')).toBeVisible();
+  // Back to the shelf.
+  await page.getByRole('link', { name: /Nastolki\.uz/ }).click();
+  await expect(page.getByRole('heading', { name: 'Games', exact: true })).toBeVisible();
+});
+
+test('bad room codes and nicknames are refused', async ({ browser }) => {
+  const page = await newPlayer(browser);
+  await page.goto('/hex-settlers');
   const name = page.getByPlaceholder('3–16 characters');
   await name.fill('Al');
   await expect(page.getByRole('button', { name: 'Create private room' })).toBeDisabled();
@@ -29,7 +43,7 @@ test('bad room codes and nicknames are refused', async ({ browser }) => {
   await name.fill('dickens99');
   await page.getByRole('button', { name: 'Create private room' }).click();
   await expect(page.locator('.error')).toContainText('Nickname');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/hex-settlers$/);
   await name.fill('Alfred');
   await page.getByPlaceholder('Room code').fill('ABC');
   await expect(page.getByRole('button', { name: 'Join with code' })).toBeDisabled();

@@ -7,7 +7,7 @@ export async function newPlayer(browser: Browser) {
 }
 
 export async function createRoom(page: Page, name: string, mode = 'base'): Promise<string> {
-  await page.goto('/');
+  await page.goto('/hex-settlers');
   await page.getByPlaceholder('3–16 characters').fill(name);
   await page.getByLabel('Game mode').selectOption(mode);
   await page.getByRole('button', { name: 'Create private room' }).click();

@@ -1,11 +1,14 @@
-# Hex Settlers
+# Nastolki.uz
 
-A real-time, browser-based hex settlement-and-trading game for 3–4 players, built from
+Board games online with friends. The site's front page (`/`) is a shelf of games; each game
+lives under its own address. The first game is **Hex Settlers** (`/hex-settlers`): a
+real-time, browser-based hex settlement-and-trading game for 3–4 players, built from
 `Catan web game technical specification`. It uses an original name and original art, as
-section 15 of the spec recommends.
+section 15 of the spec recommends. To add a game, list it in `apps/web/src/site.ts`.
 
-**Play it: https://hex-settlers-1chf.onrender.com** (free hosting: if nobody has played for a
-while, the first visit can take up to a minute to load)
+**Live: https://hex-settlers-1chf.onrender.com** (moving to https://nastolki.uz once the domain
+is registered; free hosting, so if nobody has played for a while the first visit can take up
+to a minute to load)
 
 ## Run it
 
@@ -105,6 +108,15 @@ free plan's 750 monthly hours. The `Keep awake` workflow (`.github/workflows/kee
 does the same from GitHub as a backup, when GitHub runs it; change its URL if you deploy your
 own copy. For an always-on server that keeps games, switch to the **starter** plan and
 uncomment the disk and `DATA_DIR` lines in `render.yaml`.
+
+### Custom domain (nastolki.uz)
+
+Once the domain is registered: in the Render dashboard open the service → Settings →
+Custom Domains → add `nastolki.uz` and `www.nastolki.uz`. Render shows the DNS records to
+create at the domain registrar (for the bare domain an `A` record to Render's address, for
+`www` a `CNAME` to the `onrender.com` host). When DNS has spread, Render issues the HTTPS
+certificate by itself and sends `www` to the bare domain. The `onrender.com` address keeps
+working, so old links and the keep-awake job still reach the site.
 
 Anywhere else, the same two commands work on any Node 20+ host: `npm ci --include=dev &&
 npm run build`, then `npm start` (it listens on `PORT`; `/api/health` is the health check).

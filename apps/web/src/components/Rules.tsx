@@ -1,4 +1,5 @@
 import { navigate } from '../nav';
+import { HEX_PATH as GAME_PATH } from '../site';
 import { COST_LIST, TERRAIN } from '../ui';
 import { BoardDefs, HEX_PATH, ResIcon, hasTerrainArt } from '../art';
 import { MODES, RESOURCES, PRODUCES, WONDERS, type Hand, type WonderId } from '@hex/engine';
@@ -28,7 +29,7 @@ function TerrainTile({ t }: { t: keyof typeof TERRAIN }) {
 export function Rules() {
   return (
     <main className="rules">
-      <button onClick={() => navigate('/')}>← Home</button>
+      <button onClick={() => navigate(GAME_PATH)}>← Hex Settlers</button>
       <h1>How to play Hex Settlers</h1>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <BoardDefs />
