@@ -27,7 +27,7 @@ export function hasTerrainArt(terrain: string) {
 }
 
 /** Bump when the tile pictures change, so browsers fetch the new ones. */
-const TILE_VERSION = 3;
+const TILE_VERSION = 4;
 
 /** The tile picture for a terrain; `key` picks one of its two variants. */
 export const tileUrl = (terrain: string, key = '') => {

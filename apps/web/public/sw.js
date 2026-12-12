@@ -1,6 +1,6 @@
 // Service worker: lets phones install the game and opens it quickly.
 // Play itself always needs the server, so game traffic (/api, /socket.io) is never cached.
-const CACHE = 'nastolki-v6';
+const CACHE = 'nastolki-v7';
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
