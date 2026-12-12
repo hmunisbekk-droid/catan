@@ -5,12 +5,16 @@ import { HEX_PATH } from '../site';
 import { useStore } from '../store';
 import { Lobby } from './Lobby';
 import { Game } from './Game';
+import { message, useT } from '../i18n';
+import { LangSwitch } from './LangSwitch';
 
 export function RoomPage({ code, spectate }: { code: string; spectate: boolean }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const { room, game, notFound, join, leave } = useStore();
+  const t = useT();
+  const corner = <LangSwitch className="lang-corner" />;
 
   useEffect(() => {
     ensureSession().then(setSession);
@@ -24,11 +28,12 @@ export function RoomPage({ code, spectate }: { code: string; spectate: boolean }
     };
   }, [session, code, spectate, join]);
 
-  if (session === undefined) return <div className="center muted">Loading…</div>;
+  if (session === undefined) return <div className="center muted">{t.common.loading}</div>;
 
   if (!session) {
     return (
       <main className="center">
+        {corner}
         <form
           className="card home-card"
           onSubmit={async (e) => {
@@ -36,17 +41,17 @@ export function RoomPage({ code, spectate }: { code: string; spectate: boolean }
             try {
               setSession(await signIn(name.trim()));
             } catch (err) {
-              setError((err as Error).message);
+              setError(message((err as Error).message, t));
             }
           }}
         >
-          <h2>Join room {code}</h2>
+          <h2>{t.room.joinTitle(code)}</h2>
           <label className="field">
-            <span>Nickname</span>
+            <span>{t.home.nickname}</span>
             <input autoFocus value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />
           </label>
           <button className="primary" disabled={name.trim().length < 3}>
-            Join
+            {t.room.join}
           </button>
           {error && <p className="error">{error}</p>}
         </form>
@@ -57,15 +62,16 @@ export function RoomPage({ code, spectate }: { code: string; spectate: boolean }
   if (notFound) {
     return (
       <main className="center">
+        {corner}
         <div className="card home-card">
-          <h2>Room {code} not found</h2>
-          <button onClick={() => navigate(HEX_PATH)}>Back home</button>
+          <h2>{t.room.notFound(code)}</h2>
+          <button onClick={() => navigate(HEX_PATH)}>{t.room.backHome}</button>
         </div>
       </main>
     );
   }
 
-  if (!room) return <div className="center muted">Connecting to room {code}…</div>;
+  if (!room) return <div className="center muted">{t.room.connecting(code)}</div>;
 
   const exit = () => {
     leave();

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RESOURCES, type GameView, type Hand, type Resource } from '@hex/engine';
 import { useStore } from '../store';
-import { RES_LABEL } from '../ui';
+import { useT } from '../i18n';
 import { Icon, ResIcon } from '../art';
 
 export function ResourcePicker({
@@ -17,7 +17,8 @@ export function ResourcePicker({
   /** Total maximum. */
   limit?: number;
 }) {
-  const total = RESOURCES.reduce((t, r) => t + (value[r] ?? 0), 0);
+  const t = useT();
+  const total = RESOURCES.reduce((n, r) => n + (value[r] ?? 0), 0);
   return (
     <div className="picker">
       {RESOURCES.map((r) => {
@@ -28,17 +29,17 @@ export function ResourcePicker({
             <span className="ricon" aria-hidden>
               <ResIcon r={r} size={30} />
             </span>
-            <span className="small">{RES_LABEL[r]}</span>
+            <span className="small">{t.res[r]}</span>
             <div className="stepper">
-              <button aria-label={`Less ${r}`} disabled={v === 0} onClick={() => onChange({ ...value, [r]: v - 1 })}>
+              <button aria-label={t.dialogs.less(t.res[r])} disabled={v === 0} onClick={() => onChange({ ...value, [r]: v - 1 })}>
                 −
               </button>
               <b>{v}</b>
-              <button aria-label={`More ${r}`} disabled={capped} onClick={() => onChange({ ...value, [r]: v + 1 })}>
+              <button aria-label={t.dialogs.more(t.res[r])} disabled={capped} onClick={() => onChange({ ...value, [r]: v + 1 })}>
                 +
               </button>
             </div>
-            {max && <small className="muted">of {max[r] ?? 0}</small>}
+            {max && <small className="muted">{t.dialogs.of(max[r] ?? 0)}</small>}
           </div>
         );
       })}
@@ -57,10 +58,13 @@ function Modal({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-const sum = (h: Partial<Hand>) => RESOURCES.reduce((t, r) => t + (h[r] ?? 0), 0);
+const sum = (h: Partial<Hand>) => RESOURCES.reduce((n, r) => n + (h[r] ?? 0), 0);
 
 export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string, k?: 'error' | 'info') => void }) {
   const act = useStore((s) => s.act);
+  const t = useT();
+  const RES_LABEL = t.res;
+  const d = t.dialogs;
   const me = g.players.find((p) => p.id === g.me);
   const [cards, setCards] = useState<Partial<Hand>>({});
   const [dev, setDev] = useState<'yearOfPlenty' | 'monopoly' | null>(null);
@@ -81,30 +85,30 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
 
   if (discard) {
     return (
-      <Modal title={`Discard ${discard} cards`}>
-        <p className="muted">A 7 was rolled and you hold more than 7 cards. Choose {discard} to return to the bank.</p>
+      <Modal title={d.discardTitle(discard)}>
+        <p className="muted">{d.discardHelp(discard)}</p>
         <ResourcePicker value={cards} onChange={setCards} max={me.hand!} limit={discard} />
         <button className="primary" disabled={sum(cards) !== discard} onClick={() => act({ type: 'discard', cards })}>
-          Discard {sum(cards)}/{discard}
+          {d.discardBtn(sum(cards), discard)}
         </button>
       </Modal>
     );
   }
   if (gold) {
     return (
-      <Modal title={`Gold field: pick ${gold}`}>
-        <p className="muted">Choose any {gold} resource(s).</p>
+      <Modal title={d.goldTitle(gold)}>
+        <p className="muted">{d.goldHelp(gold)}</p>
         <ResourcePicker value={cards} onChange={setCards} limit={gold} />
         <button className="primary" disabled={sum(cards) !== gold} onClick={() => act({ type: 'chooseGold', cards })}>
-          Take {sum(cards)}/{gold}
+          {d.take(sum(cards), gold)}
         </button>
       </Modal>
     );
   }
   if (g.phase === 'steal' && g.turn.active === me.id && g.robber) {
     return (
-      <Modal title="Steal a card">
-        <p className="muted">Pick a player to steal 1 random resource from{g.robber.target === 'pirate' && Object.keys(g.scenario.villages).length ? ', or 1 cloth' : ''}.</p>
+      <Modal title={d.stealTitle}>
+        <p className="muted">{d.stealHelp(g.robber.target === 'pirate' && Object.keys(g.scenario.villages).length > 0)}</p>
         <div className="row gap wrap">
           {g.robber.candidates.map((id) => {
             const p = g.players.find((x) => x.id === id)!;
@@ -112,11 +116,11 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
             return (
               <span key={id} className="row gap">
                 <button className="primary" disabled={!p.handCount} onClick={() => act({ type: 'steal', target: id, take: 'resource' })}>
-                  {p.name} ({p.handCount} {p.handCount === 1 ? 'card' : 'cards'})
+                  {p.name} ({d.cards(p.handCount)})
                 </button>
                 {cloth && (
                   <button onClick={() => act({ type: 'steal', target: id, take: 'cloth' })}>
-                    <Icon name="cloth" /> {p.name}'s cloth ({p.cloth})
+                    <Icon name="cloth" /> {d.clothOf(p.name)} ({p.cloth})
                   </button>
                 )}
               </span>
@@ -128,8 +132,8 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
   }
   if (dev === 'yearOfPlenty') {
     return (
-      <Modal title="Year of Plenty">
-        <p className="muted">Take any 2 resources from the bank.</p>
+      <Modal title={t.dev.yearOfPlenty}>
+        <p className="muted">{d.yopHelp}</p>
         <div className="row gap wrap">
           {RESOURCES.map((r) => (
             <button key={r} disabled={yop.length >= 2 || g.bank[r] <= yop.filter((x) => x === r).length} onClick={() => setYop([...yop, r])}>
@@ -137,7 +141,7 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
             </button>
           ))}
         </div>
-        <p>Chosen: {yop.length ? yop.map((r, i) => <ResIcon key={i} r={r} />) : '—'}</p>
+        <p>{d.chosen} {yop.length ? yop.map((r, i) => <ResIcon key={i} r={r} />) : '—'}</p>
         <div className="row gap">
           <button
             className="primary"
@@ -148,23 +152,23 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
               setDev(null);
             }}
           >
-            Take them
+            {d.takeThem}
           </button>
-          <button onClick={() => (setYop([]), setDev(null))}>Cancel</button>
+          <button onClick={() => (setYop([]), setDev(null))}>{t.common.cancel}</button>
         </div>
       </Modal>
     );
   }
   if (dev === 'monopoly') {
     return (
-      <Modal title="Monopoly">
-        <p className="muted">Name a resource: every other player gives you all of theirs.</p>
+      <Modal title={t.dev.monopoly}>
+        <p className="muted">{d.monopolyHelp}</p>
         <div className="row gap wrap">
           {RESOURCES.map((r) => (
             <button
               key={r}
               onClick={async () => {
-                if (!(await useStore.getState().ask(`Play Monopoly on ${RES_LABEL[r]}? Every other player gives you all their ${RES_LABEL[r].toLowerCase()}.`))) return;
+                if (!(await useStore.getState().ask(d.monopolyAsk(RES_LABEL[r])))) return;
                 act({ type: 'playDevCard', card: 'monopoly', resource: r });
                 setDev(null);
               }}
@@ -173,7 +177,7 @@ export function Dialogs({ game: g, toast }: { game: GameView; toast: (t: string,
             </button>
           ))}
         </div>
-        <button onClick={() => setDev(null)}>Cancel</button>
+        <button onClick={() => setDev(null)}>{t.common.cancel}</button>
       </Modal>
     );
   }

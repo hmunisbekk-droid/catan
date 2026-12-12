@@ -687,3 +687,14 @@ a.button.primary {
 .crumbs { align-self: flex-start; }
 .crumbs a { color: #f3dfb5; text-decoration: none; font-weight: 600; }
 .crumbs a:hover { text-decoration: underline; }
+
+/* ---- Language switcher ---- */
+.lang-switch { display: inline-flex; border-radius: 999px; overflow: hidden; border: 1px solid #c8b083; background: var(--paper); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); flex: none; }
+.lang-switch button { border: none; border-radius: 0; box-shadow: none; background: transparent; padding: 5px 10px; font-size: 0.85em; font-weight: 600; color: #6c5a3e; }
+.lang-switch button + button { border-left: 1px solid #e0cfa8; }
+.lang-switch button.selected { background: linear-gradient(180deg, #b84a24 0%, #8c3215 100%); color: #fff6e6; }
+.lang-switch button:hover:not(.selected) { background: #f3e6c8; }
+.lang-corner { position: absolute; top: 14px; right: 16px; z-index: 5; }
+.menu-pop .lang-switch { box-shadow: none; margin-bottom: 6px; }
+.topline { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-bottom: 8px; width: 100%; }
+.topline.spread { justify-content: space-between; }

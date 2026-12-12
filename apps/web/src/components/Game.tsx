@@ -1,6 +1,6 @@
 import { VoteDialog } from './VoteDialog';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { geometryFor, MODES, type GameView } from '@hex/engine';
+import { geometryFor, type GameView } from '@hex/engine';
 import { useStore } from '../store';
 import { BoardSvg, type Highlights } from './Board';
 
@@ -14,35 +14,39 @@ import { Dialogs } from './Dialogs';
 import { TradePanel } from './Trade';
 import { Results } from './Results';
 import { play, useGameSounds } from '../sound';
+import { useT, type Dict } from '../i18n';
+import { LangSwitch } from './LangSwitch';
 
-export function statusText(g: GameView, me: string | null): string {
+export function statusText(g: GameView, me: string | null, t: Dict): string {
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?';
   const mine = g.turn.active === me;
-  const who = mine ? 'You' : name(g.turn.active);
+  const who = mine ? t.game.you : name(g.turn.active);
+  const st = t.game.status;
   switch (g.phase) {
     case 'setup': {
-      const what = g.setup?.step === 'settlement' ? 'settlement' : g.mode === 'base' ? 'road' : 'road or ship';
-      return mine ? `Place a ${what}` : `${who} is placing a ${what}`;
+      const what = g.setup?.step === 'settlement' ? 'settlement' : g.mode === 'base' ? 'road' : 'roadOrShip';
+      return mine ? st.place(what) : st.placing(who, what);
     }
     case 'roll':
-      return g.turn.freeRoads ? `${who}: place ${g.turn.freeRoads} free road(s)` : mine ? 'Roll the dice' : `Waiting for ${who} to roll`;
+      return g.turn.freeRoads ? st.freeRoads(mine ? null : who, g.turn.freeRoads) : mine ? st.roll : st.waitRoll(who);
     case 'discard':
-      return `Discarding: ${Object.keys(g.pendingDiscards).map(name).join(', ')}`;
+      return st.discarding(Object.keys(g.pendingDiscards).map(name).join(', '));
     case 'goldChoice':
-      return `Choosing gold: ${Object.keys(g.pendingGold).map(name).join(', ')}`;
+      return st.gold(Object.keys(g.pendingGold).map(name).join(', '));
     case 'moveRobber':
-      return mine ? `Move the ${g.legal?.robber.length ? 'robber' : 'pirate'}${g.legal?.robber.length && g.legal.pirate.length ? ' or the pirate' : ''}` : `${who} is moving the ${g.scenario.hasRobber ? 'robber' : 'pirate'}`;
+      return mine ? st.move(!!g.legal?.robber.length, !g.legal?.robber.length || !!g.legal?.pirate.length) : st.moving(who, g.scenario.hasRobber);
     case 'steal':
-      return mine ? 'Choose who to steal from' : `${who} is stealing`;
+      return mine ? st.steal : st.stealing(who);
     case 'main':
-      return g.turn.freeRoads ? `${who}: place ${g.turn.freeRoads} free road(s)` : mine ? 'Trade and build, then end your turn' : `${who}'s turn`;
+      return g.turn.freeRoads ? st.freeRoads(mine ? null : who, g.turn.freeRoads) : mine ? st.main : st.turnOf(who);
     case 'ended':
-      return g.winner ? `${name(g.winner)} wins!` : 'Game over — no winner';
+      return g.winner ? st.wins(name(g.winner)) : st.noWinner;
   }
 }
 
 export function Game({ onExit }: { onExit: () => void }) {
   const { game, room, act, soundOn, toast, board3d } = useStore();
+  const t = useT();
   const [tool, setTool] = useState<Tool>(null);
   const [selectedShip, setSelectedShip] = useState<string | null>(null);
   const [edgeChoice, setEdgeChoice] = useState<string | null>(null);
@@ -76,13 +80,13 @@ export function Game({ onExit }: { onExit: () => void }) {
   const waitingOnMe = !!me && (myTurn || g.pendingDiscards[me] !== undefined || g.pendingGold[me] !== undefined) && g.phase !== 'ended';
   const prevWaiting = useRef(false);
   useEffect(() => {
-    document.title = waitingOnMe ? '● Your turn — Hex Settlers · Nastolki.uz' : 'Hex Settlers · Nastolki.uz';
+    document.title = waitingOnMe ? `● ${t.game.yourTurnTitle} — Hex Settlers · Nastolki.uz` : 'Hex Settlers · Nastolki.uz';
     if (waitingOnMe && !prevWaiting.current && soundOn) setTimeout(() => play('turn'), 300);
     prevWaiting.current = waitingOnMe;
     return () => {
       document.title = 'Hex Settlers · Nastolki.uz';
     };
-  }, [waitingOnMe, soundOn]);
+  }, [waitingOnMe, soundOn, t]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -105,7 +109,7 @@ export function Game({ onExit }: { onExit: () => void }) {
   });
 
   async function endTurn() {
-    if (g.tradeOffers.some((o) => o.from === me) && !(await useStore.getState().ask('You have an open trade offer. End your turn anyway?'))) return;
+    if (g.tradeOffers.some((o) => o.from === me) && !(await useStore.getState().ask(t.game.openOfferEnd))) return;
     act({ type: 'endTurn' });
   }
 
@@ -163,7 +167,7 @@ export function Game({ onExit }: { onExit: () => void }) {
 
   const deadline = room?.deadline ?? null;
   const secondsLeft = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
-  const modeName = MODES.find((m) => m.id === g.mode)?.name;
+  const modeName = t.modes[g.mode].name;
 
   return (
     <div className="game">
@@ -171,25 +175,25 @@ export function Game({ onExit }: { onExit: () => void }) {
         <div className="row gap">
           <strong className="brand">Hex Settlers</strong>
           <span className="muted small hide-mobile">
-            {modeName} · first to {g.vpTarget} VP · room {room?.code}
+            {t.game.info(modeName, g.vpTarget, room?.code ?? '')}
           </span>
         </div>
         <div className={`status ${waitingOnMe ? 'mine' : ''}`} role="status" aria-live="polite">
-          {statusText(g, me)}
+          {statusText(g, me, t)}
           {secondsLeft !== null && <span className={`timer ${secondsLeft <= 10 ? 'warn' : ''}`}>⏱ {secondsLeft}s</span>}
         </div>
         <div className="row gap">
           <SettingsMenu />
-          <button className="show-mobile side-toggle" onClick={() => setSideOpen((o) => !o)} aria-label={`Log and chat${unread ? `, ${unread} unread` : ''}`}>
+          <button className="show-mobile side-toggle" onClick={() => setSideOpen((o) => !o)} aria-label={t.game.logAndChat(unread)}>
             <span aria-hidden>📜💬</span>
             {unread > 0 && <span className="badge-count">{unread}</span>}
           </button>
-          <button onClick={onExit}>Leave</button>
+          <button onClick={onExit}>{t.common.leave}</button>
         </div>
       </header>
       <Players game={g} />
       <div className="board-area">
-        {!me && <div className="spectator-banner">Spectating — hands are hidden.</div>}
+        {!me && <div className="spectator-banner">{t.game.spectating}</div>}
         {board3d ? (
           <Suspense fallback={<BoardSvg
           interactive
@@ -232,29 +236,29 @@ export function Game({ onExit }: { onExit: () => void }) {
         )}
         {edgeChoice && (
           <div className="floating-choice card">
-            <span>Place a…</span>
+            <span>{t.game.placeA}</span>
             <button className="primary" onClick={() => (act({ type: 'placeRoad', edge: edgeChoice }), setEdgeChoice(null))}>
-              Road
+              {t.game.road}
             </button>
             <button className="primary" onClick={() => (act({ type: 'placeShip', edge: edgeChoice }), setEdgeChoice(null))}>
-              Ship
+              {t.game.ship}
             </button>
-            <button onClick={() => setEdgeChoice(null)}>Cancel</button>
+            <button onClick={() => setEdgeChoice(null)}>{t.common.cancel}</button>
           </div>
         )}
         {tool && (
           <div className="tool-hint">
-            {tool === 'moveShip' ? (selectedShip ? 'Pick where the ship goes' : 'Pick a ship to move') : `Pick a spot for your ${tool}`} ·{' '}
+            {tool === 'moveShip' ? (selectedShip ? t.game.pickShipTarget : t.game.pickShip) : t.game.pickSpot(tool)} ·{' '}
             <button className="link" onClick={() => (setTool(null), setSelectedShip(null))}>
-              cancel
+              {t.game.cancelLower}
             </button>
           </div>
         )}
         {free && myTurn && (
           <div className="tool-hint">
-            Road Building: place {g.turn.freeRoads} more ·{' '}
+            {t.game.roadBuilding(g.turn.freeRoads)} ·{' '}
             <button className="link" onClick={() => act({ type: 'skipFreeRoads' })}>
-              skip
+              {t.game.skip}
             </button>
           </div>
         )}
@@ -267,7 +271,7 @@ export function Game({ onExit }: { onExit: () => void }) {
       {tradeOpen && <TradePanel game={g} onClose={() => setTradeOpen(false)} />}
       {!tradeOpen && me && g.tradeOffers.some((o) => o.to.includes(me) && !o.responses[me]) && (
         <button className="offer-ping primary" onClick={() => setTradeOpen(true)}>
-          New trade offer — view
+          {t.game.newOffer}
         </button>
       )}
       <Dialogs game={g} toast={toast} />
@@ -279,24 +283,26 @@ export function Game({ onExit }: { onExit: () => void }) {
 
 function SettingsMenu() {
   const { soundOn, setSound, reduceMotion, setReduceMotion, board3d, setBoard3d } = useStore();
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="menu">
-      <button aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label="Settings">
+      <button aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={t.game.settings}>
         ⚙
       </button>
       {open && (
         <div className="menu-pop card">
+          <LangSwitch />
           <label>
-            <input type="checkbox" checked={soundOn} onChange={(e) => setSound(e.target.checked)} /> Sound
+            <input type="checkbox" checked={soundOn} onChange={(e) => setSound(e.target.checked)} /> {t.game.sound}
           </label>
           <label>
-            <input type="checkbox" checked={reduceMotion} onChange={(e) => setReduceMotion(e.target.checked)} /> Reduce motion
+            <input type="checkbox" checked={reduceMotion} onChange={(e) => setReduceMotion(e.target.checked)} /> {t.game.reduceMotion}
           </label>
           <label>
-            <input type="checkbox" checked={board3d} onChange={(e) => setBoard3d(e.target.checked)} /> 3D board
+            <input type="checkbox" checked={board3d} onChange={(e) => setBoard3d(e.target.checked)} /> {t.game.board3d}
           </label>
-          <p className="muted small">Keys: R roll · E end turn · T trade · B build · Esc cancel</p>
+          <p className="muted small">{t.game.keys}</p>
         </div>
       )}
     </div>

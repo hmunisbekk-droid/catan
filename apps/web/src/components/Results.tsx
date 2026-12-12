@@ -2,31 +2,28 @@ import { Icon } from '../art';
 import type { GameView } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR } from '../ui';
+import { useT } from '../i18n';
 
 export function Results({ game: g, onExit }: { game: GameView; onExit: () => void }) {
   const { room, emit } = useStore();
+  const t = useT();
+  const rs = t.results;
   const winner = g.players.find((p) => p.id === g.winner);
   const isHost = room?.hostId === g.me;
   const maxDice = Math.max(1, ...g.stats.dice);
   const rows = [...g.players].sort((a, b) => (b.vp ?? 0) - (a.vp ?? 0));
   return (
     <div className="modal-backdrop">
-      <div className="modal card results" role="dialog" aria-label="Results">
+      <div className="modal card results" role="dialog" aria-label={rs.title}>
         <div className="winner-banner" style={{ background: winner ? PLAYER_COLOR[winner.color].fill : '#999', color: winner ? PLAYER_COLOR[winner.color].text : '#fff' }}>
-          {winner ? <><Icon name="trophy" size="1.2em" /> {winner.name} wins!</> : 'Game ended by vote — no winner'}
+          {winner ? <><Icon name="trophy" size="1.2em" /> {rs.wins(winner.name)}</> : rs.byVote}
         </div>
         <table className="score">
           <thead>
             <tr>
-              <th>Player</th>
-              <th>Settlement VP</th>
-              <th>City VP</th>
-              <th>VP cards</th>
-              <th>Awards</th>
-              <th>Islands</th>
-              <th>Tokens/cloth</th>
-              <th>Total</th>
-              <th>Gained</th>
+              {rs.cols.map((c) => (
+                <th key={c}>{c}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -46,14 +43,14 @@ export function Results({ game: g, onExit }: { game: GameView; onExit: () => voi
                   <td>
                     <b>{p.vp}</b>
                   </td>
-                  <td title="Resources gained from production">{p.resourcesGained}</td>
+                  <td title={rs.gainedHelp}>{p.resourcesGained}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <h3>Dice rolls</h3>
-        <div className="dice-chart" aria-label="Dice distribution">
+        <h3>{rs.dice}</h3>
+        <div className="dice-chart" aria-label={rs.diceLabel}>
           {g.stats.dice.slice(2).map((n, i) => (
             <div key={i} className="bar-col">
               <div className="bar" style={{ height: `${(n / maxDice) * 100}%` }} title={`${i + 2}: ${n}`} />
@@ -65,12 +62,12 @@ export function Results({ game: g, onExit }: { game: GameView; onExit: () => voi
         <div className="row gap">
           {isHost ? (
             <button className="primary" onClick={() => emit('room:playAgain')}>
-              Play again
+              {rs.playAgain}
             </button>
           ) : (
-            <span className="muted small">The host can start another game in this room.</span>
+            <span className="muted small">{rs.hostCanRestart}</span>
           )}
-          <button onClick={onExit}>Leave</button>
+          <button onClick={onExit}>{t.common.leave}</button>
         </div>
       </div>
     </div>

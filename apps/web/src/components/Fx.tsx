@@ -3,9 +3,10 @@
 // new log lines, so every player sees the same thing (a stolen card's face is only
 // shown to the thief and the victim).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { DEV_NAMES, PRODUCES, RESOURCES, type GameView, type Hand, type LogFx, type Resource } from '@hex/engine';
+import { PRODUCES, RESOURCES, type GameView, type Hand, type LogFx, type Resource } from '@hex/engine';
 import { useStore } from '../store';
-import { PLAYER_COLOR, RES_COLOR, RES_LABEL } from '../ui';
+import { PLAYER_COLOR, RES_COLOR } from '../ui';
+import { tNow } from '../i18n';
 import { Icon, ResIcon, type IconName } from '../art';
 import { play } from '../sound';
 
@@ -92,10 +93,11 @@ export function FxLayer({ game: g }: { game: GameView }) {
           const face: Face = fx.res ?? 'back';
           fly([face], (f) => playerAt(g, fx.from, f), (f) => playerAt(g, fx.to, f), 150);
           flash(g, fx.from, 'rgba(200,40,30,0.75)');
-          const what = fx.res === 'cloth' ? '1 cloth' : fx.res ? `1 ${RES_LABEL[fx.res]}` : 'a card';
-          if (fx.from === g.me) say({ icon: 'robber', text: `${name(fx.to)} stole ${what} from you!`, tone: 'bad' });
-          else if (fx.to === g.me) say({ icon: 'robber', text: `You stole ${what} from ${name(fx.from)}`, tone: 'good' });
-          else say({ icon: 'robber', text: `${name(fx.to)} stole a card from ${name(fx.from)}`, tone: 'info' });
+          const t = tNow();
+          const what = fx.res === 'cloth' ? t.fx.oneCloth : fx.res ? t.fx.oneOf(t.res[fx.res]) : t.fx.aCard;
+          if (fx.from === g.me) say({ icon: 'robber', text: t.fx.stoleFromYou(name(fx.to), what), tone: 'bad' });
+          else if (fx.to === g.me) say({ icon: 'robber', text: t.fx.youStole(what, name(fx.from)), tone: 'good' });
+          else say({ icon: 'robber', text: t.fx.stoleCard(name(fx.to), name(fx.from)), tone: 'info' });
           setTimeout(() => play('card'), 250);
           break;
         }
@@ -107,8 +109,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
           break;
         case 'devPlay':
           fly(['dev'], () => playerAt(g, fx.pid), bankAt);
-          if (fx.card === 'knight') say({ icon: 'knight', text: `${fx.pid === g.me ? 'You play' : `${name(fx.pid)} plays`} a Knight`, tone: 'info' });
-          else say({ icon: 'dev', text: `${fx.pid === g.me ? 'You play' : `${name(fx.pid)} plays`} ${DEV_NAMES[fx.card]}`, tone: 'info' });
+          say({ icon: fx.card === 'knight' ? 'knight' : 'dev', text: tNow().fx.plays(fx.pid === g.me ? null : name(fx.pid), tNow().dev[fx.card]), tone: 'info' });
           break;
         case 'plenty':
           fly(handCards(fx.hand), bankAt, (f) => playerAt(g, fx.pid, f), 300);
@@ -119,7 +120,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
             fly(Array<Face>(n).fill(fx.res), (f) => playerAt(g, pid, f), (f) => playerAt(g, fx.pid, f), 300 + i * 200);
             flash(g, pid, 'rgba(200,40,30,0.75)');
           });
-          say({ icon: 'coins', text: `${fx.pid === g.me ? 'Your' : `${name(fx.pid)}'s`} Monopoly takes every ${RES_LABEL[fx.res]} (${total})`, tone: fx.pid === g.me ? 'good' : 'bad' });
+          say({ icon: 'coins', text: tNow().fx.monopoly(fx.pid === g.me ? null : name(fx.pid), tNow().res[fx.res], total), tone: fx.pid === g.me ? 'good' : 'bad' });
           break;
         }
         case 'bank':
@@ -136,7 +137,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
           if (fx.pid) flash(g, fx.pid, 'rgba(242,193,78,0.9)');
           break;
         case 'roll':
-          if (fx.dice[0] + fx.dice[1] === 7) say({ icon: 'robber', text: `${fx.pid === g.me ? 'You roll' : `${name(fx.pid)} rolls`} a 7: the robber strikes`, tone: 'bad' });
+          if (fx.dice[0] + fx.dice[1] === 7) say({ icon: 'robber', text: tNow().fx.seven(fx.pid === g.me ? null : name(fx.pid)), tone: 'bad' });
           break;
         case 'turn':
           flash(g, fx.pid, color(fx.pid));

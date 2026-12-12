@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { RESOURCES, type GameView, type Hand, type Resource, type TradeOffer } from '@hex/engine';
 import { useStore } from '../store';
-import { RES_LABEL } from '../ui';
+import { tNow, useT } from '../i18n';
 import { ResIcon } from '../art';
 import { ResourcePicker } from './Dialogs';
 
@@ -13,17 +13,20 @@ const fmt = (h: Partial<Hand>) => {
       {rs.map((r) => (
         <span key={r}>
           {h[r]}
-          <ResIcon r={r} title={RES_LABEL[r]} />
+          <ResIcon r={r} title={tNow().res[r]} />
         </span>
       ))}
     </span>
   );
 };
-const sum = (h: Partial<Hand>) => RESOURCES.reduce((t, r) => t + (h[r] ?? 0), 0);
+const sum = (h: Partial<Hand>) => RESOURCES.reduce((n, r) => n + (h[r] ?? 0), 0);
 const has = (h: Hand, need: Partial<Hand>) => RESOURCES.every((r) => h[r] >= (need[r] ?? 0));
 
 export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () => void }) {
   const act = useStore((s) => s.act);
+  const t = useT();
+  const tr = t.trade;
+  const RES_LABEL = t.res;
   const me = g.players.find((p) => p.id === g.me);
   const myTurn = me && g.turn.active === me.id && g.phase === 'main';
   const [tab, setTab] = useState<'players' | 'bank'>(myTurn ? 'players' : 'players');
@@ -55,28 +58,28 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
   }
 
   return (
-    <div className="sheet trade card" role="dialog" aria-label="Trade">
+    <div className="sheet trade card" role="dialog" aria-label={tr.title}>
       <div className="row spread">
-        <h2>Trade</h2>
-        <button onClick={onClose} aria-label="Close trade">
+        <h2>{tr.title}</h2>
+        <button onClick={onClose} aria-label={tr.close}>
           ✕
         </button>
       </div>
       {myTurn && (
         <div className="tabs">
           <button className={tab === 'players' ? 'selected' : ''} onClick={() => setTab('players')}>
-            Players
+            {tr.players}
           </button>
           <button className={tab === 'bank' ? 'selected' : ''} onClick={() => setTab('bank')}>
-            Bank & harbors
+            {tr.bank}
           </button>
         </div>
       )}
-      {tradeClosed && myTurn && <p className="muted">Separate phases: trading ends once you build.</p>}
+      {tradeClosed && myTurn && <p className="muted">{tr.separate}</p>}
 
       {tab === 'bank' && myTurn && g.legal && (
         <div>
-          <p className="muted small">Pick what to give (at your best rate), then what to receive.</p>
+          <p className="muted small">{tr.bankHelp}</p>
           <div className="row gap wrap">
             {RESOURCES.map((r) => {
               const rate = g.legal!.rates[r];
@@ -90,7 +93,7 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
           {bankGive && (
             <>
               <p>
-                Give {g.legal.rates[bankGive]} {RES_LABEL[bankGive]} for 1:
+                {tr.giveFor(g.legal.rates[bankGive], RES_LABEL[bankGive].toLowerCase())}
               </p>
               <div className="row gap wrap">
                 {RESOURCES.filter((r) => r !== bankGive).map((r) => (
@@ -113,70 +116,70 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
         <>
           {(myTurn || counterFor) && !tradeClosed && (
             <div className="offer-builder">
-              {counterFor && <p className="muted">Counter-offer to {name(counterFor.from)}:</p>}
-              <h4>You give</h4>
+              {counterFor && <p className="muted">{tr.counterTo(name(counterFor.from))}</p>}
+              <h4>{tr.youGive}</h4>
               <ResourcePicker value={give} onChange={setGive} max={hand} />
-              <h4>You get</h4>
+              <h4>{tr.youGet}</h4>
               <ResourcePicker value={get} onChange={setGet} />
               {!counterFor && (
                 <div className="row gap wrap">
-                  <span className="muted small">Send to:</span>
+                  <span className="muted small">{tr.sendTo}</span>
                   {others.map((p) => (
                     <label key={p.id} className="small">
                       <input type="checkbox" checked={to.includes(p.id)} onChange={(e) => setTo(e.target.checked ? [...to, p.id] : to.filter((x) => x !== p.id))} /> {p.name}
                     </label>
                   ))}
-                  <span className="muted small">(none = everyone)</span>
+                  <span className="muted small">{tr.everyone}</span>
                 </div>
               )}
-              {likeForLike && <p className="error small">You can't trade a resource for the same resource.</p>}
+              {likeForLike && <p className="error small">{tr.likeForLike}</p>}
               <div className="row gap">
                 <button className="primary" disabled={!valid} onClick={send}>
-                  {counterFor ? 'Send counter-offer' : 'Send offer'}
+                  {counterFor ? tr.sendCounter : tr.sendOffer}
                 </button>
-                {counterFor && <button onClick={() => setCounterFor(null)}>Cancel</button>}
+                {counterFor && <button onClick={() => setCounterFor(null)}>{t.common.cancel}</button>}
               </div>
             </div>
           )}
 
-          {myOffers.length > 0 && <h4>Your offers</h4>}
+          {myOffers.length > 0 && <h4>{tr.yourOffers}</h4>}
           {myOffers.map((o) => (
             <div key={o.id} className="offer">
               <div>
-                {o.counterTo !== null && <span className="tag">counter</span>} Give {fmt(o.give)} · get {fmt(o.receive)} → {o.to.map(name).join(', ')}
+                {o.counterTo !== null && <span className="tag">{tr.counter}</span>} {tr.give} {fmt(o.give)} · {tr.get} {fmt(o.receive)} → {o.to.map(name).join(', ')}
               </div>
               <div className="row gap wrap">
                 {o.to.map((pid) => (
                   <span key={pid} className="small">
-                    {name(pid)}: {o.responses[pid] ?? '…'}
+                    {name(pid)}: {o.responses[pid] ? tr.responses[o.responses[pid]!] ?? o.responses[pid] : '…'}
                     {o.responses[pid] === 'accept' && o.counterTo === null && (
                       <button className="primary" onClick={() => act({ type: 'confirmTrade', offerId: o.id, with: pid })}>
-                        Trade with {name(pid)}
+                        {tr.tradeWith(name(pid))}
                       </button>
                     )}
                   </span>
                 ))}
-                <button onClick={() => act({ type: 'cancelTrade', offerId: o.id })}>Withdraw</button>
+                <button onClick={() => act({ type: 'cancelTrade', offerId: o.id })}>{tr.withdraw}</button>
               </div>
             </div>
           ))}
 
-          {forMe.length > 0 && <h4>Offers to you</h4>}
+          {forMe.length > 0 && <h4>{tr.toYou}</h4>}
           {forMe.map((o) => {
             const responded = o.responses[me.id];
             return (
               <div key={o.id} className="offer incoming">
                 <div>
-                  <b>{name(o.from)}</b> {o.counterTo !== null ? 'counters' : 'offers'}: you get {fmt(o.give)} · you give {fmt(o.receive)}
+                  <b>{name(o.from)}</b> {o.counterTo !== null ? tr.counters : tr.offers}: {tr.youGetLower} {fmt(o.give)} · {tr.youGiveLower} {fmt(o.receive)}
                 </div>
                 {responded ? (
-                  <span className="muted small">You {responded === 'accept' ? 'accepted' : responded === 'counter' ? 'countered' : 'declined'}.</span>
+                  <span className="muted small">{tr.youResponded(responded)}</span>
                 ) : (
                   <div className="row gap">
                     <button className="primary" disabled={!has(hand, o.receive)} onClick={() => act({ type: 'respondTrade', offerId: o.id, response: 'accept' })}>
-                      Accept
+                      {tr.accept}
                     </button>
-                    <button onClick={() => act({ type: 'respondTrade', offerId: o.id, response: 'decline' })}>Decline</button>
+                    <button onClick={() => act({ type: 'respondTrade', offerId: o.id, response: 'decline' })}>{tr.decline}</button>
                     {o.counterTo === null && (
                       <button
                         onClick={() => {
@@ -185,7 +188,7 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
                           setGet({ ...o.give });
                         }}
                       >
-                        Counter
+                        {tr.counterBtn}
                       </button>
                     )}
                   </div>
@@ -193,7 +196,7 @@ export function TradePanel({ game: g, onClose }: { game: GameView; onClose: () =
               </div>
             );
           })}
-          {!myTurn && forMe.length === 0 && !counterFor && <p className="muted">You can trade only with the active player, on their turn.</p>}
+          {!myTurn && forMe.length === 0 && !counterFor && <p className="muted">{tr.onlyActive}</p>}
         </>
       )}
     </div>

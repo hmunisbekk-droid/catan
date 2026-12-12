@@ -33,6 +33,22 @@ test('the Nastolki.uz front page lists the games and opens one', async ({ browse
   await expect(page.getByRole('heading', { name: 'Games', exact: true })).toBeVisible();
 });
 
+test('the language switcher changes the whole site and is remembered', async ({ browser }) => {
+  const page = await newPlayer(browser);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'UZ' }).click();
+  await expect(page.getByRole('heading', { name: 'Oʻyinlar', exact: true })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uz');
+  await page.getByRole('link', { name: 'Oʻynash', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Yopiq xona ochish' })).toBeVisible();
+  // Russian, kept after a reload.
+  await page.getByRole('button', { name: 'RU' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Создать закрытую комнату' })).toBeVisible();
+  await page.getByRole('button', { name: 'EN' }).click();
+  await expect(page.getByRole('button', { name: 'Create private room' })).toBeVisible();
+});
+
 test('bad room codes and nicknames are refused', async ({ browser }) => {
   const page = await newPlayer(browser);
   await page.goto('/hex-settlers');
@@ -157,7 +173,7 @@ test('players vote to wait for, then end the game without, a disconnected player
 test('one person fills the room with bots and plays with them', async ({ browser }) => {
   const host = await newPlayer(browser);
   await createRoom(host, 'Solo');
-  await expect(host.getByText('Waiting for at least 2 more player(s)…')).toBeVisible();
+  await expect(host.getByText('Waiting for at least 2 more players…')).toBeVisible();
   await host.getByRole('button', { name: 'Fill with bots (2)' }).click();
   await expect(host.getByRole('heading', { name: 'Players (3/4)' })).toBeVisible();
   await expect(host.locator('.seat', { hasText: '🤖 bot' })).toHaveCount(2);

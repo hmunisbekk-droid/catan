@@ -20,6 +20,8 @@ export default defineConfig({
     // Locally use the installed Chrome; CI installs Playwright's Chromium.
     channel: process.env.CI ? undefined : 'chrome',
     viewport: { width: 1280, height: 800 },
+    // The site picks its language from the browser; tests read the English texts.
+    locale: 'en-US',
     trace: 'retain-on-failure',
     actionTimeout: 10_000,
   },

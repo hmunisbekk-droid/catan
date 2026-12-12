@@ -9,7 +9,7 @@
     "dev": "concurrently -n server,web -c blue,green \"npm -w apps/server run dev\" \"npm -w apps/web run dev\"",
     "build": "npm -w apps/web run build",
     "start": "npm -w apps/server run start",
-    "test": "npm -w packages/engine run test && npm -w apps/server run test",
+    "test": "npm -w packages/engine run test && npm -w apps/server run test && npm -w apps/web run test",
     "typecheck": "tsc -p packages/engine && tsc -p apps/server && tsc -p apps/web && tsc -p e2e",
     "e2e": "playwright test",
     "icons": "node apps/web/scripts/render-icons.mjs"

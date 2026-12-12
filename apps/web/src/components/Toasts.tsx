@@ -1,4 +1,5 @@
 import { useStore } from '../store';
+import { useT } from '../i18n';
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
@@ -15,6 +16,7 @@ export function Toasts() {
 
 export function ConfirmModal() {
   const box = useStore((s) => s.confirmBox);
+  const t = useT();
   if (!box) return null;
   return (
     <div className="modal-backdrop">
@@ -22,9 +24,9 @@ export function ConfirmModal() {
         <p>{box.text}</p>
         <div className="row gap">
           <button className="primary" autoFocus onClick={() => box.resolve(true)}>
-            Yes
+            {t.common.yes}
           </button>
-          <button onClick={() => box.resolve(false)}>No</button>
+          <button onClick={() => box.resolve(false)}>{t.common.no}</button>
         </div>
       </div>
     </div>

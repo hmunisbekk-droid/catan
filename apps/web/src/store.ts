@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { io, type Socket } from 'socket.io-client';
 import type { Action, Color, GameSettings, GameView } from '@hex/engine';
 import { getSession } from './api';
+import { initialLang, saveLang, type Lang } from './i18n/lang';
+import { message, tNow } from './i18n';
 
 export interface SeatInfo {
   id: string;
@@ -58,6 +60,8 @@ interface Store {
   muted: string[];
   soundOn: boolean;
   reduceMotion: boolean;
+  lang: Lang;
+  setLang: (l: Lang) => void;
   /** Draw the board in 3D (the flat board stays available in settings). */
   board3d: boolean;
   confirmBox: { text: string; resolve: (ok: boolean) => void } | null;
@@ -94,6 +98,11 @@ export const useStore = create<Store>((set, get) => ({
   // The flat board is the default; the 3D board is an option in settings.
   board3d: pref('hex-board-3d', false) && hasWebGL(),
   confirmBox: null,
+  lang: initialLang(),
+  setLang(l) {
+    saveLang(l);
+    set({ lang: l });
+  },
 
   ask(text) {
     return new Promise((resolve) =>
@@ -123,12 +132,12 @@ export const useStore = create<Store>((set, get) => ({
     socket.on('room:state', (room: RoomInfo) => set({ room, ...(room.status === 'lobby' ? { game: null } : {}) }));
     socket.on('game:state', (game: GameView) => set({ game }));
     socket.on('room:notFound', () => set({ notFound: true }));
-    socket.on('room:kicked', () => get().toast('The host removed you from this room.', 'error'));
-    socket.on('room:closed', () => get().toast('This room was closed by an admin.', 'error'));
+    socket.on('room:kicked', () => get().toast(tNow().toasts.kicked, 'error'));
+    socket.on('room:closed', () => get().toast(tNow().toasts.closed, 'error'));
     socket.on('chat:history', (chat: ChatMessage[]) => set({ chat }));
     socket.on('chat:message', (m: ChatMessage) => set({ chat: [...get().chat.slice(-199), m] }));
-    socket.on('game:error', (e: { code: string; message: string }) => get().toast(e.message, 'error'));
-    socket.on('auth:error', () => get().toast('Your session expired — reload and pick a nickname.', 'error'));
+    socket.on('game:error', (e: { code: string; message: string }) => get().toast(message(e.message), 'error'));
+    socket.on('auth:error', () => get().toast(tNow().toasts.expired, 'error'));
   },
 
   leave() {
@@ -182,3 +191,4 @@ function hasWebGL() {
 }
 
 document.documentElement.classList.toggle('reduce-motion', useStore.getState().reduceMotion);
+document.documentElement.lang = useStore.getState().lang;

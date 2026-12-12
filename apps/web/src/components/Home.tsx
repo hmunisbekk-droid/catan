@@ -3,6 +3,9 @@ import { MODES, type Mode } from '@hex/engine';
 import { api, getSession, setSession, signIn, type Session } from '../api';
 import { navigate } from '../nav';
 import { BRAND, HEX_PATH } from '../site';
+import { message, useT } from '../i18n';
+import { useStore } from '../store';
+import { LangSwitch } from './LangSwitch';
 
 interface PublicRoom {
   code: string;
@@ -21,6 +24,8 @@ interface FinishedGame {
 }
 
 export function Home() {
+  const t = useT();
+  const lang = useStore((x) => x.lang);
   const [session, setS] = useState<Session | null>(getSession());
   const [name, setName] = useState(session?.name ?? '');
   const [code, setCode] = useState('');
@@ -57,7 +62,7 @@ export function Home() {
     } catch (e) {
       setSession(null);
       setS(null);
-      setError((e as Error).message);
+      setError(message((e as Error).message, t));
       return false;
     }
   }
@@ -69,7 +74,7 @@ export function Home() {
   }
 
   async function join(c: string) {
-    if (!/^[A-Za-z0-9]{6}$/.test(c)) return setError('Room codes have 6 characters.');
+    if (!/^[A-Za-z0-9]{6}$/.test(c)) return setError(t.home.badCode);
     if (!(await ensure())) return;
     navigate(`/room/${c.toUpperCase()}`);
   }
@@ -80,15 +85,18 @@ export function Home() {
     navigate(`/room/${r.code}`);
   }
 
-  const modeName = (m: Mode) => MODES.find((x) => x.id === m)?.name ?? m;
+  const modeName = (m: Mode) => t.modes[m]?.name ?? m;
 
   return (
     <main className="home">
-      <nav className="crumbs">
-        <a href="/" onClick={(e) => (e.preventDefault(), navigate('/'))}>
-          ← {BRAND.name}
-        </a>
-      </nav>
+      <div className="topline spread">
+        <nav className="crumbs">
+          <a href="/" onClick={(e) => (e.preventDefault(), navigate('/'))}>
+            ← {BRAND.name}
+          </a>
+        </nav>
+        <LangSwitch />
+      </div>
       <header className="home-hero">
         <svg viewBox="0 0 100 100" className="logo" aria-hidden>
           <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#d9a441" stroke="#6b4a12" strokeWidth="4" />
@@ -96,62 +104,62 @@ export function Home() {
           <circle cx="50" cy="50" r="10" fill="#f8f1e0" />
         </svg>
         <h1>Hex Settlers</h1>
-        <p>Settle, trade and sail. Real-time with 3–4 friends.</p>
+        <p>{t.home.tagline}</p>
       </header>
 
       <section className="card home-card">
         <label className="field">
-          <span>Nickname</span>
-          <input value={name} maxLength={16} placeholder="3–16 characters" onChange={(e) => setName(e.target.value)} />
+          <span>{t.home.nickname}</span>
+          <input value={name} maxLength={16} placeholder={t.home.nicknameHint} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
-          <span>Game mode</span>
+          <span>{t.home.mode}</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
             {MODES.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} — {m.vpTarget} VP
+                {t.modes[m.id].name} — {m.vpTarget} {t.common.vp}
               </option>
             ))}
           </select>
         </label>
-        <p className="muted small">{MODES.find((m) => m.id === mode)?.description}</p>
+        <p className="muted small">{t.modes[mode].description}</p>
         <div className="row gap">
           <button className="primary" disabled={name.trim().length < 3} onClick={() => create(false)}>
-            Create private room
+            {t.home.createPrivate}
           </button>
           <button disabled={name.trim().length < 3} onClick={() => create(true)}>
-            Create public room
+            {t.home.createPublic}
           </button>
           <button disabled={name.trim().length < 3} onClick={quick}>
-            Quick match
+            {t.home.quickMatch}
           </button>
         </div>
         <div className="row gap join-row">
-          <input value={code} maxLength={6} placeholder="Room code" onChange={(e) => setCode(e.target.value.toUpperCase())} />
+          <input value={code} maxLength={6} placeholder={t.home.roomCode} onChange={(e) => setCode(e.target.value.toUpperCase())} />
           <button disabled={name.trim().length < 3 || code.length !== 6} onClick={() => join(code)}>
-            Join with code
+            {t.home.joinCode}
           </button>
         </div>
         {error && <p className="error">{error}</p>}
         <p className="small">
           <a href={`${HEX_PATH}/rules`} onClick={(e) => (e.preventDefault(), navigate(`${HEX_PATH}/rules`))}>
-            How to play →
+            {t.home.howToPlay}
           </a>
         </p>
       </section>
 
       <section className="card home-card">
-        <h2>Public rooms</h2>
-        {rooms.length === 0 && <p className="muted">No open public rooms. Create one or use Quick match.</p>}
+        <h2>{t.home.publicRooms}</h2>
+        {rooms.length === 0 && <p className="muted">{t.home.noRooms}</p>}
         <ul className="list">
           {rooms.map((r) => (
             <li key={r.code}>
               <span>
-                <b>{r.host}</b>'s room · {modeName(r.mode)} · {r.players}/4
+                {t.home.roomOf(r.host)} · {modeName(r.mode)} · {r.players}/4
               </span>
               <span className="row gap">
-                <button disabled={name.trim().length < 3} onClick={() => join(r.code)}>Join</button>
-                <button onClick={() => navigate(`/room/${r.code}?spectate`)}>Watch</button>
+                <button disabled={name.trim().length < 3} onClick={() => join(r.code)}>{t.home.join}</button>
+                <button onClick={() => navigate(`/room/${r.code}?spectate`)}>{t.home.watch}</button>
               </span>
             </li>
           ))}
@@ -160,15 +168,15 @@ export function Home() {
 
       {games.length > 0 && (
         <section className="card home-card">
-          <h2>My games</h2>
+          <h2>{t.home.myGames}</h2>
           <ul className="list">
             {games.map((g) => (
               <li key={g.gameId}>
                 <span>
-                  {new Date(g.endedAt).toLocaleDateString()} · {modeName(g.mode)} ·{' '}
+                  {new Date(g.endedAt).toLocaleDateString(lang)} · {modeName(g.mode)} ·{' '}
                   {g.players.map((p) => `${p.name} ${p.vp}`).join(', ')}
                 </span>
-                <b>{g.winner === session?.id ? 'Won' : 'Lost'}</b>
+                <b>{g.winner === session?.id ? t.home.won : t.home.lost}</b>
               </li>
             ))}
           </ul>
