@@ -1,12 +1,13 @@
 // Paints every terrain tile, shows them clipped to hexes for a quick look, and leaves
 // the images on window.__tiles for scripts/render-tiles.mjs to save. Not part of the game build.
 import { H, TILE_TERRAINS, TILE_VARIANTS, W, paintSand, paintTile } from './paint';
+import { photoTile } from './photos';
 
 const out: Record<string, string> = {};
 const hexClip = 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)';
 for (const t of TILE_TERRAINS)
   for (let v = 0; v < TILE_VARIANTS; v++) {
-    const c = paintTile(t, v);
+    const c = (await photoTile(t, v)) ?? paintTile(t, v);
     out[`${t}-${v}`] = c.toDataURL('image/webp', 0.86);
     c.style.cssText = `width:${W / 3}px;height:${H / 3}px;clip-path:${hexClip}`;
     c.title = `${t}-${v}`;

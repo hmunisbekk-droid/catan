@@ -26,16 +26,32 @@ export function hasTerrainArt(terrain: string) {
   return TILE_ART.has(terrain);
 }
 
+/** Bump when the tile pictures change, so browsers fetch the new ones. */
+const TILE_VERSION = 2;
+
 /** The painted tile for a terrain; `key` picks one of its two variants. */
 export const tileUrl = (terrain: string, key = '') => {
   let h = 0;
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `/tiles/${terrain}-${h % 2}.webp`;
+  return `/tiles/${terrain}-${h % 2}.webp?v=${TILE_VERSION}`;
+};
+
+/** Border colour of each terrain, so the kind of land reads at a glance. */
+export const TERRAIN_EDGE: Record<string, string> = {
+  hills: '#8b4a26', forest: '#245a24', pasture: '#86c440', fields: '#e2b22c', mountains: '#6f7178',
+  desert: '#d8bd84', gold: '#d9a521', fog: '#aab6bf', village: '#a7844f',
 };
 
 /** A painted terrain tile drawn around (0,0) at the board's hex size (clip it to the hex). */
 export function TerrainImage({ terrain, tileKey = '' }: { terrain: string; tileKey?: string }) {
-  return <image href={tileUrl(terrain, tileKey)} x={-51.96} y={-60} width={103.92} height={120} preserveAspectRatio="none" />;
+  return (
+    <>
+      <image href={tileUrl(terrain, tileKey)} x={-51.96} y={-60} width={103.92} height={120} preserveAspectRatio="none" />
+      {/* Drawn twice as wide as it shows: the hex clip keeps only the inner half. */}
+      <path d={HEX_PATH} fill="none" stroke={TERRAIN_EDGE[terrain]} strokeWidth={9} />
+      <path d={HEX_PATH} transform="scale(0.925)" fill="none" stroke="rgba(0,0,0,0.25)" strokeWidth={1} />
+    </>
+  );
 }
 
 // ------------------------------------------------------------------ defs

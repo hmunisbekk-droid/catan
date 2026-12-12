@@ -11,7 +11,7 @@ import { hexCenter, type Geometry, type Harbor, type Hex, type GameView, type Sc
 import { PIPS, PLAYER_COLOR, TERRAIN } from '../ui';
 import { useStore } from '../store';
 import type { Highlights } from './Board';
-import { Icon, hasTerrainArt, iconUrl, tileUrl, type IconName } from '../art';
+import { Icon, TERRAIN_EDGE, hasTerrainArt, iconUrl, tileUrl, type IconName } from '../art';
 
 interface Props {
   hexes: Hex[];
@@ -77,6 +77,13 @@ function tileTexture(t: Terrain, key = '') {
       g.rotate(Math.PI / 2);
       g.drawImage(img, -256 * 0.866, -256, 512 * 0.866, 512);
       g.restore();
+      // Terrain-coloured border along the hex's edge (the outer half falls off the tile).
+      g.beginPath();
+      for (let k = 0; k < 6; k++) g.lineTo(256 + 256 * Math.cos((k * Math.PI) / 3), 256 + 256 * Math.sin((k * Math.PI) / 3));
+      g.closePath();
+      g.strokeStyle = TERRAIN_EDGE[t];
+      g.lineWidth = 40;
+      g.stroke();
       tex!.needsUpdate = true;
     };
     img.src = url;
