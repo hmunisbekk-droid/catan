@@ -59,13 +59,29 @@ export function Rules() {
       <section className="card">
         <h2>{r.terrain}</h2>
         <ul className="terrain-list">
-          {(Object.keys(TERRAIN) as (keyof typeof TERRAIN)[]).map((k) => (
-            <li key={k}>
-              <TerrainTile t={k} />
-              {t.terrain[k]} →{' '}
-              {PRODUCES[k] ? <><ResIcon r={PRODUCES[k]!} size={20} /> {t.res[PRODUCES[k]!].toLowerCase()}</> : k === 'gold' ? r.anyResource : r.nothing}
-            </li>
-          ))}
+          {(Object.keys(TERRAIN) as (keyof typeof TERRAIN)[]).map((k) => {
+            const res = PRODUCES[k];
+            return (
+              <li key={k} className={res ? 'yields' : 'barren'}>
+                <div className="terrain-art">
+                  <TerrainTile t={k} />
+                  {(res || k === 'gold') && (
+                    <>
+                      <svg className="terrain-arrow" viewBox="0 0 40 40" aria-hidden="true">
+                        <path d="M6 8 C 24 4, 34 14, 32 30" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" />
+                        <path d="M24 26 L32 34 L37 23" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span className={`mini-card${res ? '' : ' gold'}`}>
+                        {res ? <ResIcon r={res} size={30} /> : <span className="any-res">?</span>}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <b>{t.terrain[k]}</b>
+                <span>{res ? r.produces(res) : k === 'gold' ? r.producesAny : r.producesNothing}</span>
+              </li>
+            );
+          })}
         </ul>
       </section>
 

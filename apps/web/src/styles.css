@@ -211,7 +211,7 @@ input, select {
 
 /* Rules */
 .rules { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.terrain-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.terrain-list { list-style: none; padding: 4px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 10px; }
 
 /* Toasts */
 .toasts { position: fixed; top: 56px; right: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 50; }
@@ -481,8 +481,21 @@ input, select { background: #fffdf6; border-color: #cdb88e; box-shadow: 0 1px 2p
   100% { transform: none; }
 }
 .die { transition: transform 0.2s; }
-.terrain-list li { display: flex; align-items: center; gap: 8px; }
-.terrain-tile { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
+.terrain-list li { display: flex; flex-direction: column; align-items: center; text-align: center; font-family: var(--serif); line-height: 1.2; }
+.terrain-list li b { margin-top: 6px; font-size: 15px; }
+.terrain-list li span { font-size: 13.5px; }
+.terrain-art { position: relative; width: 104px; height: 88px; }
+.terrain-tile { width: 84px; height: 84px; flex: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); }
+.terrain-list .barren .terrain-tile { margin-left: 10px; }
+.terrain-arrow { position: absolute; left: 50px; top: 8px; width: 30px; height: 30px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55)); }
+.mini-card {
+  position: absolute; right: 0; bottom: 0; width: 38px; height: 54px; border-radius: 5px;
+  display: grid; place-items: center; transform: rotate(8deg);
+  background: linear-gradient(160deg, #fbf3dc, #e9d6a8); border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(90, 60, 25, 0.45), 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+.mini-card.gold { background: linear-gradient(160deg, #fff1b8, #e0b641); }
+.any-res { font: 700 24px var(--serif); color: #6b4a0e; }
 .res-list svg { vertical-align: middle; }
 .sea-decor { pointer-events: none; opacity: 0.9; }
 @media (min-width: 768px) {
