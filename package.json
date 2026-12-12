@@ -13,7 +13,8 @@
     "typecheck": "tsc -p packages/engine && tsc -p apps/server && tsc -p apps/web && tsc -p e2e",
     "e2e": "playwright test",
     "icons": "node apps/web/scripts/render-icons.mjs",
-    "tiles": "node apps/web/scripts/render-tiles.mjs"
+    "tiles": "node apps/web/scripts/render-tiles.mjs",
+    "tiles:blender": "node apps/web/scripts/render-tiles-blender.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

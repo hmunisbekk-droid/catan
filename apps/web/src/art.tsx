@@ -26,11 +26,14 @@ export function hasTerrainArt(terrain: string) {
   return TILE_ART.has(terrain);
 }
 
-/** The painted tile for a terrain; `key` picks one of its two variants. */
+/** Bump when the tile pictures change, so browsers fetch the new ones. */
+const TILE_VERSION = 3;
+
+/** The tile picture for a terrain; `key` picks one of its two variants. */
 export const tileUrl = (terrain: string, key = '') => {
   let h = 0;
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `/tiles/${terrain}-${h % 2}.webp`;
+  return `/tiles/${terrain}-${h % 2}.webp?v=${TILE_VERSION}`;
 };
 
 /** A painted terrain tile drawn around (0,0) at the board's hex size (clip it to the hex). */

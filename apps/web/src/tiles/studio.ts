@@ -1,23 +1,20 @@
-// Paints every terrain tile, shows them clipped to hexes for a quick look, and leaves
-// the images on window.__tiles for scripts/render-tiles.mjs to save. Not part of the game build.
-import { H, TILE_TERRAINS, TILE_VARIANTS, W, paintSand, paintTile } from './paint';
+// Paints the terrain tiles that Blender doesn't render (see scripts/blender/tiles.py) and the
+// beach sand, shows them clipped to hexes for a quick look, and leaves the images on
+// window.__tiles for scripts/render-tiles.mjs to save. Not part of the game build.
+import { TILE_VARIANTS, paintSand, paintTile, type TileTerrain } from './paint';
+
+/** Painted here; the six main terrains come from Blender (npm run tiles:blender). */
+const PAINTED: TileTerrain[] = ['gold', 'fog', 'village'];
+const hexClip = 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)';
 
 const out: Record<string, string> = {};
-const hexClip = 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)';
-for (const t of TILE_TERRAINS)
+for (const t of PAINTED)
   for (let v = 0; v < TILE_VARIANTS; v++) {
     const c = paintTile(t, v);
     out[`${t}-${v}`] = c.toDataURL('image/webp', 0.86);
-    c.style.cssText = `width:${W / 3}px;height:${H / 3}px;clip-path:${hexClip}`;
+    c.style.cssText = `width:138px;height:160px;clip-path:${hexClip}`;
     c.title = `${t}-${v}`;
     document.body.appendChild(c);
   }
 out.sand = paintSand().toDataURL('image/webp', 0.9);
 (window as unknown as { __tiles: Record<string, string> }).__tiles = out;
-const big = new URLSearchParams(location.search).get('big');
-if (big) {
-  document.body.innerHTML = '';
-  const c = paintTile(big.split('-')[0] as never, Number(big.split('-')[1] ?? 0));
-  c.style.clipPath = hexClip;
-  document.body.appendChild(c);
-}

@@ -1,7 +1,8 @@
 /**
- * Paints the terrain tiles: detailed, top-down landscapes drawn procedurally on a
- * canvas (relief shading from noise heightmaps, tree canopies, field parcels, ...).
- * Original art; rendered once to public/tiles by `npm run tiles` (see studio.ts).
+ * Paints terrain tiles procedurally on a canvas (relief shading from noise heightmaps,
+ * tree canopies, field parcels, ...). The game uses the painted gold field, fog and
+ * village tiles and the beach sand (`npm run tiles`, see studio.ts); the six main
+ * terrains are rendered in Blender instead (`npm run tiles:blender`).
  *
  * The canvas covers a pointy-top hex exactly: W x H with the hex's corners on the
  * top/bottom edge and its flat sides on the left/right edge. Light comes from the top-left.
@@ -20,7 +21,7 @@ export const TILE_VARIANTS = 2;
 
 // ------------------------------------------------------------------ randomness and noise
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0 || 1;
   return () => {
     a ^= a << 13;
@@ -30,10 +31,10 @@ function rng(seed: number) {
   };
 }
 
-type Noise = (x: number, y: number) => number;
+export type Noise = (x: number, y: number) => number;
 
 /** 2D Perlin noise, roughly in [-1, 1]. */
-function perlin(seed: number): Noise {
+export function perlin(seed: number): Noise {
   const r = rng(seed);
   const p = Array.from({ length: 256 }, (_, i) => i);
   for (let i = 255; i > 0; i--) {
@@ -60,7 +61,7 @@ function perlin(seed: number): Noise {
   };
 }
 
-function fbm(n: Noise, x: number, y: number, oct = 5, gain = 0.5) {
+export function fbm(n: Noise, x: number, y: number, oct = 5, gain = 0.5) {
   let s = 0, a = 1, f = 1, norm = 0;
   for (let i = 0; i < oct; i++) {
     s += a * n(x * f, y * f);
