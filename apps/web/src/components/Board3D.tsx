@@ -11,7 +11,7 @@ import { hexCenter, type Geometry, type Harbor, type Hex, type GameView, type Sc
 import { PIPS, PLAYER_COLOR, TERRAIN } from '../ui';
 import { useStore } from '../store';
 import type { Highlights } from './Board';
-import { Icon, iconUrl, type IconName } from '../art';
+import { Icon, hasTerrainArt, iconUrl, tileUrl, type IconName } from '../art';
 
 interface Props {
   hexes: Hex[];
@@ -55,37 +55,33 @@ function useMat(color: string, opts: THREE.MeshStandardMaterialParameters = {}) 
 
 /** Canvas texture with a speckled surface, so tile tops aren't flat colour. */
 const tileTex = new Map<string, THREE.Texture>();
-function tileTexture(t: Terrain) {
-  let tex = tileTex.get(t);
+function tileTexture(t: Terrain, key = '') {
+  const url = hasTerrainArt(t) ? tileUrl(t, key) : t;
+  let tex = tileTex.get(url);
   if (tex) return tex;
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d')!;
-  const base = TOPS[t] ?? TERRAIN[t].fill;
-  g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
-  const r = rng(hashOf(t));
-  for (let i = 0; i < 900; i++) {
-    const light = r() > 0.5;
-    g.fillStyle = light ? 'rgba(255,255,240,0.10)' : 'rgba(40,25,10,0.10)';
-    const s = 2 + r() * 7;
-    g.beginPath();
-    g.ellipse(r() * 256, r() * 256, s, s * (0.4 + r() * 0.6), r() * Math.PI, 0, Math.PI * 2);
-    g.fill();
-  }
-  if (t === 'fields') {
-    g.strokeStyle = 'rgba(150,105,20,0.35)';
-    g.lineWidth = 5;
-    for (let y = 10; y < 256; y += 22) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(256, y + 8);
-      g.stroke();
-    }
-  }
+  g.fillStyle = TOPS[t] ?? TERRAIN[t].fill;
+  g.fillRect(0, 0, 512, 512);
   tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tileTex.set(t, tex);
+  tex.anisotropy = 4;
+  if (hasTerrainArt(t)) {
+    // The painted tile is a pointy-top hex; the cylinder's cap maps a flat-top hex
+    // of radius 0.5 in texture space, so turn the picture a quarter and fit its corners.
+    const img = new Image();
+    img.onload = () => {
+      g.save();
+      g.translate(256, 256);
+      g.rotate(Math.PI / 2);
+      g.drawImage(img, -256 * 0.866, -256, 512 * 0.866, 512);
+      g.restore();
+      tex!.needsUpdate = true;
+    };
+    img.src = url;
+  }
+  tileTex.set(url, tex);
   return tex;
 }
 const TOPS: Partial<Record<Terrain, string>> = {
@@ -285,8 +281,8 @@ const beachMat = new THREE.MeshStandardMaterial({ color: '#e6d29e', roughness: 1
 function Tile({ h, lit, target, onHex }: { h: Hex; lit: boolean; target: boolean; onHex?: (id: string) => void }) {
   const c = hexCenter(h.q, h.r);
   const topMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ map: tileTexture(h.terrain), roughness: 0.95, emissive: new THREE.Color('#ffcf4a'), emissiveIntensity: 0 }),
-    [h.terrain],
+    () => new THREE.MeshStandardMaterial({ map: tileTexture(h.terrain, h.id), roughness: 0.95, emissive: new THREE.Color('#ffcf4a'), emissiveIntensity: 0 }),
+    [h.terrain, h.id],
   );
   const glow = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {

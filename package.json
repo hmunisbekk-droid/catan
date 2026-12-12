@@ -12,7 +12,8 @@
     "test": "npm -w packages/engine run test && npm -w apps/server run test && npm -w apps/web run test",
     "typecheck": "tsc -p packages/engine && tsc -p apps/server && tsc -p apps/web && tsc -p e2e",
     "e2e": "playwright test",
-    "icons": "node apps/web/scripts/render-icons.mjs"
+    "icons": "node apps/web/scripts/render-icons.mjs",
+    "tiles": "node apps/web/scripts/render-tiles.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

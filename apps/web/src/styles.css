@@ -136,7 +136,7 @@ input, select {
 .harbor-rate { font-family: Georgia, serif; font-size: 9.5px; font-weight: 700; fill: #3a2412; }
 .corner-target, .edge-target, .building.target, .ship.target { cursor: pointer; }
 .corner-target .hit { fill: transparent; }
-.corner-target .dot { fill: #fff; stroke: #2b2417; stroke-width: 3; animation: pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.corner-target .dot { fill: rgba(255, 255, 255, 0.92); stroke: rgba(43, 36, 23, 0.55); stroke-width: 2; filter: drop-shadow(0 0 3px rgba(255, 240, 190, 0.9)); animation: pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .corner-target:hover .dot, .corner-target:focus .dot { fill: #f2c14e; }
 .edge-target .hit { stroke: transparent; stroke-width: 22; }
 .edge-target .glow { stroke: rgba(255, 255, 255, 0.85); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 6 6; }

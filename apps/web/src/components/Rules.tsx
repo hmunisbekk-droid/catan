@@ -5,7 +5,7 @@ import { COST_LIST, TERRAIN } from '../ui';
 import { useT } from '../i18n';
 import { Rich } from '../i18n/Rich';
 import { LangSwitch } from './LangSwitch';
-import { BoardDefs, HEX_PATH, ResIcon, hasTerrainArt } from '../art';
+import { BoardDefs, HEX_PATH, ResIcon, TerrainImage, hasTerrainArt } from '../art';
 import { MODES, RESOURCES, PRODUCES, WONDERS, type Hand, type WonderId } from '@hex/engine';
 
 const costText = (c: Partial<Hand>) => (
@@ -20,7 +20,7 @@ function TerrainTile({ t }: { t: keyof typeof TERRAIN }) {
     <svg viewBox="-62 -62 124 124" className="terrain-tile" aria-hidden="true">
       {hasTerrainArt(t) ? (
         <g clipPath="url(#hexclip)">
-          <use href={`#t-${t}`} />
+          <TerrainImage terrain={t} />
         </g>
       ) : (
         <path d={HEX_PATH} fill={t === 'sea' ? 'url(#ocean)' : TERRAIN[t].fill} />

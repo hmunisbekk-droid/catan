@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { hexCenter, type Geometry, type Harbor, type Hex, type GameView, type ScenarioState } from '@hex/engine';
 import { PIPS, PLAYER_COLOR, TERRAIN } from '../ui';
-import { BoardDefs, City, PirateShip, ResGlyph, Road, RobberFigure, Settlement, Ship, hasTerrainArt, iconUrl } from '../art';
+import { BoardDefs, City, PirateShip, ResGlyph, Road, RobberFigure, Settlement, Ship, TerrainImage, hasTerrainArt, iconUrl } from '../art';
 
 const S = 60; // pixels per unit hex radius
 
@@ -39,14 +39,33 @@ function hexPoints(q: number, r: number) {
   return pts.join(' ');
 }
 
-/** Mirror about half the tiles so neighbouring tiles of one terrain don't look identical. */
+const HEX_D = 'M0,-60 L51.96,-30 L51.96,30 L0,60 L-51.96,30 L-51.96,-30 Z';
+
 function hashOf(id: string) {
   let n = 0;
   for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
   return n;
 }
-function flipped(id: string) {
-  return hashOf(id) % 2 === 1;
+
+/** A harbor: a little sailing boat whose sail shows the trade rate. */
+function HarborBoat({ x, y, type }: { x: number; y: number; type: Harbor['type'] }) {
+  const any = type === 'any';
+  return (
+    <g transform={`translate(${x},${y + 6})`}>
+      <ellipse cx={0} cy={13} rx={24} ry={4.5} fill="rgba(255,255,255,0.45)" />
+      <g filter="url(#soft-shadow)">
+        <path d="M-22,4 L22,4 L15,14 L-15,14 Z" fill="url(#wood)" stroke="#3a2412" strokeWidth={1.3} strokeLinejoin="round" />
+        <line x1={-19} y1={8.5} x2={19} y2={8.5} stroke="rgba(40,22,8,0.55)" strokeWidth={1} />
+        <line x1={0} y1={5} x2={0} y2={-30} stroke="#4a2f16" strokeWidth={2.2} strokeLinecap="round" />
+        <path d="M0,-30 L9,-27 L0,-24 Z" fill="#c8402e" />
+        <path d="M-16,-23 Q0,-19 16,-23 L16,0 Q0,4 -16,0 Z" fill="#f6ecd2" stroke="#8a6a3e" strokeWidth={1.1} strokeLinejoin="round" />
+      </g>
+      <text x={0} y={any ? -10.5 : -4.5} textAnchor="middle" dominantBaseline="central" className="harbor-rate">
+        {any ? '3:1' : '2:1'}
+      </text>
+      {!any && <ResGlyph r={type} x={0} y={-15} size={12} />}
+    </g>
+  );
 }
 
 /** Small things floating in open water, so wide seas don't look empty. */
@@ -288,12 +307,19 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     const c = hexCenter(h.q, h.r);
     layers.push(<circle key={`sh${h.id}`} cx={c.x * S} cy={c.y * S} r={S * 1.25} fill="url(#shallows)" />);
   }
-  for (const h of land) {
-    const c = hexCenter(h.q, h.r);
-    layers.push(
-      <path key={`be${h.id}`} d={`M0,-60 L51.96,-30 L51.96,30 L0,60 L-51.96,30 L-51.96,-30 Z`} transform={`translate(${c.x * S},${c.y * S}) scale(1.13)`} fill="#e8d6a2" stroke="#f6efd8" strokeWidth={3} />,
-    );
-  }
+  // Surf, then wet sand, then a dry sandy beach: each a slightly smaller ring around the land.
+  const ring = (scale: number, rot: number) =>
+    land.map((h) => {
+      const c = hexCenter(h.q, h.r);
+      return <path key={h.id} d={HEX_D} transform={`translate(${c.x * S},${c.y * S}) rotate(${rot}) scale(${scale})`} />;
+    });
+  layers.push(
+    <g key="coast" className="coast">
+      <g fill="rgba(255,255,255,0.6)" filter="url(#blur4)">{ring(1.22, 30)}</g>
+      <g fill="#c9ad78">{ring(1.17, 30)}</g>
+      <g fill="url(#sand)">{ring(1.135, 0)}</g>
+    </g>,
+  );
 
   // Hexes
   for (const h of hexes) {
@@ -312,7 +338,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       >
         {!sea && hasTerrainArt(h.terrain) && (
           <g transform={`translate(${c.x * S},${c.y * S})`} clipPath="url(#hexclip)">
-            <use href={`#t-${h.terrain}`} transform={flipped(h.id) ? 'scale(-1,1)' : undefined} />
+            <TerrainImage terrain={h.terrain} tileKey={h.id} />
           </g>
         )}
         <polygon
@@ -360,14 +386,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
       <g key={`p${hb.edge}`} className="harbor" aria-label={`Harbor ${hb.type === 'any' ? '3:1' : `2:1 ${hb.type}`}`}>
         {pier(a.x, a.y)}
         {pier(b.x, b.y)}
-        <g filter="url(#soft-shadow)">
-          <circle cx={px} cy={py} r={17} fill="url(#wood)" stroke="#3a2412" strokeWidth={1.5} />
-          <circle cx={px} cy={py} r={13.5} fill="#f6ecd2" stroke="#8a6a3e" strokeWidth={1} />
-        </g>
-        <text x={px} y={py + (hb.type === 'any' ? 0 : 6.5)} textAnchor="middle" dominantBaseline="central" className="harbor-rate">
-          {hb.type === 'any' ? '3:1' : '2:1'}
-        </text>
-        {hb.type !== 'any' && <ResGlyph r={hb.type} x={px} y={py - 4.5} size={13} />}
+        <HarborBoat x={px} y={py} type={hb.type} />
       </g>,
     );
   }
@@ -526,7 +545,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     layers.push(
       <g key={`tc${cid}`} className="corner-target" aria-label={cornerLabel(cid)} {...(onCorner ? a11yClick(() => onCorner(cid)) : {})}>
         <circle cx={c.x * S} cy={c.y * S} r={16} className="hit" />
-        <circle cx={c.x * S} cy={c.y * S} r={9} className="dot" />
+        <circle cx={c.x * S} cy={c.y * S} r={7} className="dot" />
       </g>,
     );
   }
