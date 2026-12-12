@@ -6,9 +6,8 @@ real-time, browser-based hex settlement-and-trading game for 3–4 players, buil
 `Catan web game technical specification`. It uses an original name and original art, as
 section 15 of the spec recommends. To add a game, list it in `apps/web/src/site.ts`.
 
-**Live: https://hex-settlers-1chf.onrender.com** (moving to https://nastolki.uz once the domain
-is registered; free hosting, so if nobody has played for a while the first visit can take up
-to a minute to load)
+**Live: https://nastolki.uz** (free hosting, so if nobody has played for a while the first
+visit can take up to a minute to load)
 
 ## Run it
 
@@ -103,7 +102,7 @@ the web app and runs the game server (real-time play included):
 The Blueprint uses the **free** plan: it sleeps after about 15 minutes without visitors
 (the first visit then takes about a minute), and saved games are lost on each restart or
 redeploy. To keep it from sleeping, the server visits its own public address every
-10 minutes (Render sets `RENDER_EXTERNAL_URL`); running all month uses about 744 of the
+10 minutes (`PUBLIC_URL` in `render.yaml`, or Render's `RENDER_EXTERNAL_URL` without it); running all month uses about 744 of the
 free plan's 750 monthly hours. The `Keep awake` workflow (`.github/workflows/keep-awake.yml`)
 does the same from GitHub as a backup, when GitHub runs it; change its URL if you deploy your
 own copy. For an always-on server that keeps games, switch to the **starter** plan and
@@ -115,8 +114,9 @@ Once the domain is registered: in the Render dashboard open the service → Sett
 Custom Domains → add `nastolki.uz` and `www.nastolki.uz`. Render shows the DNS records to
 create at the domain registrar (for the bare domain an `A` record to Render's address, for
 `www` a `CNAME` to the `onrender.com` host). When DNS has spread, Render issues the HTTPS
-certificate by itself and sends `www` to the bare domain. The `onrender.com` address keeps
-working, so old links and the keep-awake job still reach the site.
+certificate by itself and sends `www` to the bare domain. The site uses only the custom
+domain: the Render subdomain is switched off (Settings → Custom Domains → Render Subdomain),
+and `PUBLIC_URL` and the keep-awake workflow point at `https://nastolki.uz`.
 
 Anywhere else, the same two commands work on any Node 20+ host: `npm ci --include=dev &&
 npm run build`, then `npm start` (it listens on `PORT`; `/api/health` is the health check).

@@ -387,10 +387,12 @@ const portArg = process.argv.indexOf('--port');
 const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.PORT ?? 3001));
 http.listen(PORT, () => console.log(`Hex Settlers server on http://localhost:${PORT}`));
 
-// Render's free plan stops the server after ~15 minutes without visitors. Render sets
-// RENDER_EXTERNAL_URL to the public address; visiting it through Render's front door
-// every 10 minutes counts as a visitor, so the game stays awake. Nothing happens locally.
-const SELF_URL = process.env.RENDER_EXTERNAL_URL;
+// Render's free plan stops the server after ~15 minutes without visitors. Visiting the
+// public address through Render's front door every 10 minutes counts as a visitor, so the
+// game stays awake. PUBLIC_URL is the custom domain; RENDER_EXTERNAL_URL (set by Render) is
+// the onrender.com address, which stops answering once that subdomain is switched off.
+// Nothing happens locally.
+const SELF_URL = process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL;
 if (SELF_URL) {
   setInterval(() => {
     fetch(`${SELF_URL}/api/health`).catch((e) => console.warn('keep-awake visit failed', e));

@@ -16,6 +16,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # The public address the server visits to keep itself awake.
+      - key: PUBLIC_URL
+        value: https://nastolki.uz
       # With the disk below, also set DATA_DIR so games are saved on it:
       # - key: DATA_DIR
       #   value: /var/data
