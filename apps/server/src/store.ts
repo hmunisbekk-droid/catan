@@ -4,9 +4,28 @@
 // JSON value in a free Upstash Redis database, reached over plain HTTPS. Without them this
 // module does nothing and the server saves to a file as before.
 
-const URL_ = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, '');
-const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const KEY = process.env.STATE_KEY || 'nastolki:state';
+const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+/** The database's web address, or undefined if it is missing or not a web address. The value is
+ *  never written to the log: a key pasted into the wrong box would end up there. */
+function databaseUrl(): string | undefined {
+  const raw = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return raw.replace(/\/$/, '');
+  } catch {
+    // reported below
+  }
+  console.error(
+    'UPSTASH_REDIS_REST_URL is not a web address (it should start with https:// and end in .upstash.io). ' +
+      'Games are not being saved.',
+  );
+  return undefined;
+}
+const URL_ = databaseUrl();
+if (URL_ && !TOKEN) console.error('UPSTASH_REDIS_REST_TOKEN is missing. Games are not being saved.');
 
 export const remote = Boolean(URL_ && TOKEN);
 
