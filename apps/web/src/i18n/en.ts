@@ -28,9 +28,9 @@ export const en = {
     howToPlay: 'How to play',
     playGame: (name: string) => `Play ${name}`,
     soonTitle: 'More games soon',
-    soonText: 'New board games are on the way. Everything you play here runs in the browser: no download, no account, free.',
+    soonText: 'Play free in your browser. No downloads or account needed.',
     soonLabel: 'More games coming soon',
-    hexBlurb: 'Settle an island, trade resources and race to build the biggest colony. Real-time with friends, or alone against bots.',
+    hexBlurb: 'Settle an island, trade resources and race to build the biggest colony.',
     hexFacts: (maps: number) => ['3–4 players', 'Friends or bots', `${maps} maps and scenarios`],
   },
 

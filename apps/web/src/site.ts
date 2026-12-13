@@ -9,6 +9,7 @@ export const HEX_PATH = '/hex-settlers';
 
 export interface GameInfo {
   id: string;
+  cover: string;
   name: string;
   /** Card text in the reader's language. */
   text: (t: Dict) => { blurb: string; facts: string[] };
@@ -20,6 +21,7 @@ export interface GameInfo {
 export const GAMES: GameInfo[] = [
   {
     id: 'hex-settlers',
+    cover: '/settlers.webp',
     name: 'Hex Settlers',
     text: (t) => ({ blurb: t.portal.hexBlurb, facts: t.portal.hexFacts(MODES.length) }),
     path: HEX_PATH,

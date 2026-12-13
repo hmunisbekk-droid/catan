@@ -25,9 +25,9 @@ export const uz: Dict = {
     howToPlay: 'Qoidalar',
     playGame: (name) => `${name} oʻynash`,
     soonTitle: 'Tez orada yangi oʻyinlar',
-    soonText: 'Yangi stol oʻyinlari yoʻlda. Bu yerdagi barcha oʻyinlar brauzerda ishlaydi: yuklab olish ham, roʻyxatdan oʻtish ham shart emas, bepul.',
+    soonText: 'Brauzerda bepul oʻynang. Yuklab olish yoki roʻyxatdan oʻtish shart emas.',
     soonLabel: 'Tez orada yangi oʻyinlar',
-    hexBlurb: 'Orolni oʻzlashtiring, resurslar bilan savdo qiling va eng katta koloniyani qurishda bellashing. Doʻstlar bilan jonli yoki botlarga qarshi yolgʻiz.',
+    hexBlurb: 'Orolni oʻzlashtiring, resurslar bilan savdo qiling va eng katta koloniyani qurishda bellashing.',
     hexFacts: (maps) => ['3–4 oʻyinchi', 'Doʻstlar yoki botlar', `${maps} ta xarita va ssenariy`],
   },
 

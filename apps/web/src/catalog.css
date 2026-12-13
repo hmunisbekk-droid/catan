@@ -1,0 +1,107 @@
+/* Game library and pre-game setup */
+body:has(.portal, .setup-page) {
+  background: radial-gradient(ellipse at 70% 25%, #142d43, transparent 65%), #091421;
+  --gold: #ffc35a;
+}
+.portal, .setup-page { color: #fff7e6; margin: auto; }
+.portal { width: min(1140px, 90%); }
+.portal-head, .portal-head h1, .game-links, .game-links a, .game-facts, .game-facts span, .soon { display: flex; align-items: center; }
+.portal-head { min-height: 92px; border-bottom: 1px solid #ffffff20; }
+.portal-head h1 { gap: 12px; margin: 0; font: bold 32px var(--serif); letter-spacing: -1.2px; }
+.portal-head svg { width: 39px; }
+.portal-head b, .game-facts svg { color: var(--gold); }
+.portal-head p { border-left: 1px solid #ffffff30; margin-left: 24px; padding-left: 24px; color: #b7c6d6; font-size: 15px; }
+:is(.portal, .setup-page) .lang-switch {
+  background: #09142191; padding: 4px; margin-left: auto; box-shadow: none;
+  border: 1px solid #ffffff30; border-radius: 12px;
+}
+:is(.portal, .setup-page) .lang-switch button {
+  color: #c5d1de; border: none; font-size: 13px; border-radius: 8px; min-height: 32px; padding: 5px 12px;
+}
+:is(.portal, .setup-page) .lang-switch button:hover { background: #25374c; }
+:is(.portal, .setup-page) .lang-switch button.selected { outline: none; background: var(--gold); color: #162332; }
+:is(.portal, .setup-page) :focus-visible { outline: 3px solid #fff !important; outline-offset: 1px; }
+.portal h2 { margin: 32px 0 20px; font-size: 34px; letter-spacing: -.8px; }
+.game-card, .soon, .setup-page .home-hero {
+  position: relative; isolation: isolate; overflow: hidden; background: #0b1c2d;
+  border: 1px solid #deb36a80; border-radius: 22px; box-shadow: 0 16px 36px #0003;
+}
+.game-card { display: flex; align-items: center; min-height: clamp(380px, 36vw, 460px); margin-bottom: 24px; }
+.game-cover, .game-cover::after, .game-cover img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.game-cover img { object-fit: cover; object-position: right center; width: 82%; left: auto; }
+.game-cover::after { content: ''; background: linear-gradient(90deg,#081827 14%,#081827f5 25%,#081827e6 34%,#08182788 49%,transparent 63%); }
+.game-copy { position: relative; width: 51%; padding: 44px 0 44px 5%; pointer-events: none; }
+.game-copy h3 { margin: 0; font-size: clamp(48px, 6vw, 80px); letter-spacing: -.045em; line-height: 1.05; }
+.game-facts { gap: 10px 18px; flex-wrap: wrap; margin: 22px 0; font-size: 14px; font-weight: 550; }
+.game-facts span { gap: 7px; }
+.game-copy p, .soon p { margin: 0; line-height: 1.6; font-size: 17px; color: #d3dfeb; }
+.game-copy p { max-width: 390px; }
+.game-links { gap: 14px; margin-top: 34px; }
+.game-links a, .setup-page .home-card button {
+  justify-content: center; gap: 10px; border-radius: 11px; background: #14263bd9; border: 1px solid #ffffff59;
+  color: #fff8ec; text-decoration: none; font-weight: 650; padding: 12px 18px; box-shadow: none; pointer-events: auto;
+}
+.game-links a { min-height: 54px; min-width: 35%; font-size: 17px; }
+.game-links a:first-child, .setup-page .home-card button.primary {
+  background: linear-gradient(#ffcf70,#ffb43c); border-color: #ffd689; color: #201b14;
+  box-shadow: 0 3px #ac651c, 0 6px 18px #0003; text-shadow: none;
+}
+.game-links a:hover, .setup-page button:enabled:hover { filter: brightness(1.13); border-color: var(--gold); }
+.soon { justify-content: space-between; padding: 32px 5%; border-color: #ffffff20; background: radial-gradient(ellipse at 80% 90%, #294354, transparent 55%), #132438; }
+.soon h3, .setup-page h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -.02em; }
+.soon p { font-size: 16px; max-width: 540px; color: #b7c8da; }
+.soon img { width: 29%; margin: -16px 3% -16px 16px; filter: drop-shadow(0 10px 7px #0005); }
+.portal footer { text-align: center; color: #91a4b8; font-size: 14px; padding: 36px 0; }
+
+.setup-page { max-width: 760px; --muted: #bfcedd; --line: #ffffff29; }
+.setup-page .topline { align-items: center; margin: 0; }
+.setup-page .crumbs { align-self: center; }
+.setup-page .home-hero { text-align: left; padding: 32px; background: linear-gradient(90deg,#081827 2%,#081827de 35%,transparent 90%),url(/settlers.webp) right 43% / cover; }
+.setup-page .home-hero h1 { margin: 0; letter-spacing: -.04em; font-size: 44px; }
+.setup-page .home-hero p { margin: 6px 0 0; color: white; max-width: 52%; }
+.setup-page .home-card { background: #122338; max-width: none; border: 1px solid #ffffff24; padding: 24px; border-radius: 18px; box-shadow: 0 12px 30px #0002; }
+.setup-page .field { gap: 7px; margin-bottom: 16px; }
+.setup-page .field span { color: #f6f1e7; font-weight: 600; font-size: 15px; }
+.setup-page :is(input, select) { color-scheme: dark; color: white; background: #091929; border: 1px solid #40556a; box-shadow: none; padding: 12px; min-width: 0; }
+.setup-page input::placeholder { color: #92a7ba; }
+.setup-page .join-row { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
+.setup-page .home-card > .row > * { flex: 1 auto; }
+.setup-page .home-card > p:last-child { margin-bottom: 0; }
+.setup-page a { color: var(--gold); }
+.setup-page .error { color: #ffac94; }
+.setup-page .list li { flex-wrap: wrap; }
+@media (max-width: 960px) {
+  .game-cover::after { background: linear-gradient(90deg,#081827 15%,#081827db 39%,#0818278c 52%,transparent 72%); }
+  .game-copy { width: 54%; padding-left: 4%; }
+  .game-copy p { width: 88%; }
+  .game-facts { max-width: 335px; }
+  .game-links a { font-size: 15px; padding: 10px 14px; min-height: 48px; }
+  .portal-head p { display: none; }
+}
+@media (max-width: 740px) {
+  .portal { width: min(92%, 510px); }
+  .portal-head { min-height: 72px; }
+  .portal-head h1 { font-size: clamp(20px, 6vw, 28px); gap: 7px; }
+  .portal-head svg { width: 28px; }
+  :is(.portal, .setup-page) .lang-switch button { padding: 4px 8px; font-size: 12px; }
+  .portal h2 { margin: 20px 0 14px; font-size: 28px; }
+  .game-card, .soon { border-radius: 16px; }
+  .game-card { display: block; margin-bottom: 16px; }
+  .game-cover { display: block; position: relative; aspect-ratio: 1.8; height: auto; }
+  .game-cover img { width: 100%; }
+  .game-cover::after { background: linear-gradient(transparent 57%,#0b1c2d); }
+  .game-copy { width: 100%; padding: 0 5% 24px; margin-top: -29px; }
+  .game-copy h3 { font-size: clamp(39px,11vw,54px); }
+  .game-copy p { width: 100%; font-size: 15px; }
+  .game-facts { margin: 15px 0; gap: 8px 14px; font-size: 13px; max-width: unset; }
+  .game-facts svg { width: 17px; }
+  .game-links { gap: 10px; margin-top: 21px; }
+  .game-links a { flex: 1 auto; padding: 8px 6px; gap: 6px; font-size: 14px; }
+  .soon { padding: 22px 5%; }
+  .soon h3 { font-size: 21px; }
+  .soon p { font-size: 13px; }
+  .soon img { margin: 0 -2% 0 10px; width: 32%; }
+  .setup-page .home-card, .setup-page .home-hero { padding: 18px; }
+  .setup-page .home-hero h1 { font-size: 34px; }
+  .setup-page .home-hero p { font-size: 14px; max-width: 70%; }
+}

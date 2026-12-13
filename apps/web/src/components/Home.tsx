@@ -88,7 +88,7 @@ export function Home() {
   const modeName = (m: Mode) => t.modes[m]?.name ?? m;
 
   return (
-    <main className="home">
+    <main className="home setup-page">
       <div className="topline spread">
         <nav className="crumbs">
           <a href="/" onClick={(e) => (e.preventDefault(), navigate('/'))}>
@@ -98,11 +98,6 @@ export function Home() {
         <LangSwitch />
       </div>
       <header className="home-hero">
-        <svg viewBox="0 0 100 100" className="logo" aria-hidden>
-          <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#d9a441" stroke="#6b4a12" strokeWidth="4" />
-          <polygon points="50,24 72,37 72,63 50,76 28,63 28,37" fill="#3f8a46" />
-          <circle cx="50" cy="50" r="10" fill="#f8f1e0" />
-        </svg>
         <h1>Hex Settlers</h1>
         <p>{t.home.tagline}</p>
       </header>
