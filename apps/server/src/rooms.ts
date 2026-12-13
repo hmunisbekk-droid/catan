@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual, webcrypto } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { readRemote, remote, writeRemote } from './store';
 import { fileURLToPath } from 'node:url';
 import {
   COLORS,
@@ -97,22 +98,98 @@ const DATA_FILE = join(DATA_DIR, 'state.json');
 export const users = new Map<string, User>(); // token -> user
 export const rooms = new Map<string, Room>();
 
-export function load() {
+/** Put saved rooms into memory. A room already in memory is updated in place, because open
+ *  connections hold on to the room object. */
+function adopt(saved: Room[]) {
+  for (const r of saved) {
+    for (const s of r.seats) {
+      s.connected = !!s.bot;
+      s.disconnectedAt = s.bot ? null : Date.now();
+      // A restart is not the players' fault: everyone gets a fresh 5 minutes.
+      s.holdUntil = null;
+    }
+    r.vote = null;
+    if (r.game) migrate(r.game);
+    const here = rooms.get(r.code);
+    if (here) Object.assign(here, r);
+    else rooms.set(r.code, r);
+  }
+}
+
+// ---- Saving to the free database, and handing games over during an update.
+//
+// For an update Render starts the new server while the old one is still running, and stops the
+// old one only once the new one answers. Until then the old one is still saving moves. So the
+// new server takes the games over only when the old one has written its last state (stoppedAt
+// is set), and saves nothing itself before that, or it would overwrite newer moves.
+
+const STARTED_AT = Date.now();
+/** True once this server owns the saved state. */
+let owner = !remote;
+let takeover: Promise<void> | null = null;
+let stopping = false;
+/** Called with the rooms that changed when games are taken over, so players see them. */
+let onTakeover: (codes: string[]) => void = () => {};
+
+export async function load(changed?: (codes: string[]) => void) {
+  if (changed) onTakeover = changed;
+  if (!remote) return loadFile();
+  try {
+    const saved = await readRemote<Room>();
+    adopt(saved?.rooms ?? []);
+    console.log(`Loaded ${rooms.size} rooms from the database.`);
+    // Nothing saved yet, or the last server shut down cleanly (sleep, earlier update): ours.
+    if (!saved || saved.stoppedAt !== null) owner = true;
+    else waitForTakeover();
+  } catch (e) {
+    // Better to start with no saved games than not at all; saving stays off so nothing
+    // saved is overwritten, until the database answers.
+    console.error('Could not read saved games', e);
+    waitForTakeover();
+  }
+}
+
+/** Poll until the previous server has saved its last state, then take its games over. */
+function waitForTakeover(limitMs = 120_000) {
+  takeover ??= (async () => {
+    const until = Date.now() + limitMs;
+    while (Date.now() < until) {
+      try {
+        const saved = await readRemote<Room>();
+        if (!saved || (saved.stoppedAt !== null && saved.stoppedAt >= STARTED_AT - 1000)) {
+          const codes = (saved?.rooms ?? []).map((r) => r.code);
+          adopt(saved?.rooms ?? []);
+          console.log(`Took over ${codes.length} rooms from the previous server.`);
+          owner = true;
+          onTakeover(codes);
+          save();
+          return;
+        }
+      } catch (e) {
+        console.error('Could not check saved games', e);
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    // The previous server crashed without a last save: what was loaded at start is all there is.
+    console.warn('The previous server never handed over; keeping the games loaded at start.');
+    owner = true;
+    save();
+  })();
+}
+
+/** Wait (a little) until this server owns the saved games, so a player joining during an
+ *  update does not see a room from before the latest moves. */
+export async function ready(maxWaitMs = 10_000) {
+  if (owner || !takeover) return;
+  await Promise.race([takeover, new Promise((r) => setTimeout(r, maxWaitMs))]);
+}
+
+function loadFile() {
   if (!existsSync(DATA_FILE)) return;
   try {
     const data = JSON.parse(readFileSync(DATA_FILE, 'utf8'));
     for (const u of data.users ?? []) users.set(u.token, u);
-    for (const r of data.rooms ?? []) {
-      for (const s of r.seats) {
-        s.connected = !!s.bot;
-        s.disconnectedAt = s.bot ? null : Date.now();
-        // A restart is not the players' fault: everyone gets a fresh 5 minutes.
-        s.holdUntil = null;
-      }
-      r.vote = null;
-      if (r.game) migrate(r.game);
-      rooms.set(r.code, r);
-    }
+    adopt(data.rooms ?? []);
     console.log(`Loaded ${users.size} users and ${rooms.size} rooms from disk.`);
   } catch (e) {
     console.error('Could not read saved state', e);
@@ -132,17 +209,62 @@ function migrate(g: GameState) {
   }
 }
 
+const ROOM_KEEP_MS = 3 * 24 * 3600_000;
+/** Forget rooms nobody has been in for 3 days, and very old chat, so the saved state stays small. */
+export function prune(now = Date.now()) {
+  let removed = 0;
+  for (const room of rooms.values()) {
+    if (room.chat.length > 200) room.chat = room.chat.slice(-200);
+    const humans = room.seats.filter((s) => !s.bot);
+    if (humans.some((s) => s.connected)) continue;
+    const last = Math.max(room.createdAt, room.waitSince || 0, room.chat.at(-1)?.time ?? 0, ...humans.map((s) => s.disconnectedAt ?? 0));
+    if (now - last > ROOM_KEEP_MS) {
+      rooms.delete(room.code);
+      removed++;
+    }
+  }
+  if (removed) save();
+  return removed;
+}
+
 let saveTimer: NodeJS.Timeout | null = null;
-/** Persist after every action (coalesced within 50 ms) so running games survive a restart. */
-export function save() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
+let writing: Promise<void> = Promise.resolve();
+
+function snapshot(stopped: boolean) {
+  return { savedAt: Date.now(), stoppedAt: stopped ? Date.now() : null, rooms: [...rooms.values()] };
+}
+
+function writeNow(stopped = false) {
+  if (!remote) {
     mkdirSync(DATA_DIR, { recursive: true });
     const tmp = `${DATA_FILE}.tmp`;
     writeFileSync(tmp, JSON.stringify({ users: [...users.values()], rooms: [...rooms.values()] }));
     renameSync(tmp, DATA_FILE);
-  }, 50);
+    return Promise.resolve();
+  }
+  const state = snapshot(stopped);
+  // One write at a time, in order, so an older state never lands after a newer one.
+  writing = writing.then(() => writeRemote(state)).catch((e) => console.error('Could not save games', e));
+  return writing;
+}
+
+/** Persist after every action so running games survive a restart. Writes are coalesced: within
+ *  50 ms to a file, within 2 s to the database (to stay well inside its free allowance). */
+export function save() {
+  if (saveTimer || stopping) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    if (owner) void writeNow();
+    // Not ours yet: the takeover saves once it is done.
+  }, remote ? 2000 : 50);
+}
+
+/** The server is being stopped: write the final state right away and save nothing after it. */
+export async function saveFinal() {
+  stopping = true;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  if (owner) await writeNow(true);
 }
 
 // ------------------------------------------------------------------ users

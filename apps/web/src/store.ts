@@ -134,7 +134,9 @@ export const useStore = create<Store>((set, get) => ({
     socket.on('room:notFound', () => set({ notFound: true }));
     socket.on('room:kicked', () => get().toast(tNow().toasts.kicked, 'error'));
     socket.on('room:closed', () => get().toast(tNow().toasts.closed, 'error'));
-    socket.on('server:restarting', () => get().toast(tNow().toasts.restarting, 'error'));
+    socket.on('server:restarting', (p?: { kept?: boolean }) =>
+      p?.kept ? get().toast(tNow().toasts.restartingKept) : get().toast(tNow().toasts.restarting, 'error'),
+    );
     socket.on('chat:history', (chat: ChatMessage[]) => set({ chat }));
     socket.on('chat:message', (m: ChatMessage) => set({ chat: [...get().chat.slice(-199), m] }));
     socket.on('game:error', (e: { code: string; message: string }) => get().toast(message(e.message), 'error'));

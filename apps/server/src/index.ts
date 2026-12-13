@@ -17,6 +17,9 @@ import {
   createRoom,
   leaveRoom,
   load,
+  prune,
+  ready,
+  saveFinal,
   markConnected,
   roomInfo,
   rooms,
@@ -33,11 +36,16 @@ import {
   type User,
   type VoteChoice,
 } from './rooms';
+import { remote } from './store';
 
-load();
 
 const app = express();
 app.use(express.json({ limit: '32kb' }));
+// During an update the new server waits briefly for the old one's last save (see rooms.ts).
+app.use('/api', (req, _res, next) => {
+  if (req.path === '/health') return next();
+  ready().then(() => next(), next);
+});
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: true } });
 
@@ -173,6 +181,10 @@ function rateOk(c: Conn) {
   c.bucket.tokens--;
   return true;
 }
+
+io.use((_socket, next) => {
+  ready().then(() => next(), () => next());
+});
 
 io.on('connection', (socket: Socket) => {
   const user = userFromToken(socket.handshake.auth?.token);
@@ -383,16 +395,31 @@ setInterval(() => {
   }
 }, Math.max(20, Math.min(250, BOT_DELAY_MS / 2)));
 
+// Forget rooms nobody has used for days.
+setInterval(() => prune(), 3600_000).unref();
+
+// Saved games: from the database or a file. Rooms taken over later from a server that was
+// still running during an update are re-sent to anyone already looking at them.
+await load((codes) => {
+  for (const code of codes) {
+    const room = rooms.get(code);
+    if (room) broadcast(room);
+  }
+});
+
 const portArg = process.argv.indexOf('--port');
 const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.PORT ?? 3001));
 http.listen(PORT, () => console.log(`Catan server on http://localhost:${PORT}`));
 
-// The host stops the server for an update or a restart. Games live only in memory on the free
-// plan, so tell everyone at the table why their game is about to disappear.
-process.once('SIGTERM', () => {
-  console.log('Stopping: telling players the server is restarting.');
-  io.emit('server:restarting');
-  setTimeout(() => process.exit(0), 1000).unref();
+// The host stops the server for an update, a restart or to sleep. Save the final state at
+// once, and tell players whether their game will be waiting when they reconnect (it is lost
+// only when there is nowhere to save it).
+process.once('SIGTERM', async () => {
+  console.log('Stopping: saving games and telling players.');
+  io.emit('server:restarting', { kept: remote || !!process.env.DATA_DIR });
+  setTimeout(() => process.exit(0), 10_000).unref();
+  await saveFinal();
+  process.exit(0);
 });
 
 // Render's free plan stops the server after ~15 minutes without visitors. Visiting the

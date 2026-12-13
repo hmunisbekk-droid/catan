@@ -100,13 +100,21 @@ the web app and runs the game server (real-time play included):
    Every push to `main` redeploys it.
 
 The Blueprint uses the **free** plan: it sleeps after about 15 minutes without visitors
-(the first visit then takes about a minute), and saved games are lost on each restart or
-redeploy. To keep it from sleeping, the server visits its own public address every
+(the first visit then takes about a minute), and it keeps no files, so on its own it loses
+games on each restart or redeploy. To keep it from sleeping, the server visits its own public address every
 10 minutes (`PUBLIC_URL` in `render.yaml`, or Render's `RENDER_EXTERNAL_URL` without it); running all month uses about 744 of the
 free plan's 750 monthly hours. The `Keep awake` workflow (`.github/workflows/keep-awake.yml`)
 does the same from GitHub as a backup, when GitHub runs it; change its URL if you deploy your
 own copy. For an always-on server that keeps games, switch to the **starter** plan and
 uncomment the disk and `DATA_DIR` lines in `render.yaml`.
+
+**Keeping games on the free plan.** Create a free Redis database at
+[upstash.com](https://upstash.com) and put its REST URL and token into the
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` environment variables on Render. The
+server then saves all rooms there (at most every 2 seconds) and loads them when it starts.
+Guest logins are signed with `SESSION_SECRET`, so they need no storage. During an update the
+new server waits for the old one's last save before it takes the games over, so no move is
+lost. Rooms nobody has used for 3 days are forgotten.
 
 ### Custom domain (nastolki.uz)
 
@@ -126,7 +134,7 @@ npm run build`, then `npm start` (it listens on `PORT`; `/api/health` is the hea
 | Path | What |
 | --- | --- |
 | `packages/engine` | Pure TypeScript rules engine, shared by server and client: board generation, geometry (axial coords, stable corner/edge ids), action validation, state transitions, filtered per-player views, legal-move lists, timeout auto-moves. No I/O. |
-| `apps/server` | Express + Socket.IO. Guest sessions, rooms (code + invite link), public list and quick-match, lobby (colors, ready, host options, kick), server-authoritative actions with version checks, crypto-secure RNG, chat with rate limit and profanity filter, spectators, reconnect, turn timer, 60 s AFK skip, per-account game history, minimal admin API (`ADMIN_TOKEN`). State is saved to `data/state.json` after every action and survives restarts. |
+| `apps/server` | Express + Socket.IO. Guest sessions, rooms (code + invite link), public list and quick-match, lobby (colors, ready, host options, kick), server-authoritative actions with version checks, crypto-secure RNG, chat with rate limit and profanity filter, spectators, reconnect, turn timer, 60 s AFK skip, per-account game history, minimal admin API (`ADMIN_TOKEN`). State is saved after every action (to `data/state.json`, or to Upstash Redis when its keys are set) and survives restarts. |
 | `apps/web` | React + Vite + Zustand. Home, Lobby (with map preview), Game, Results and Rules screens. flat SVG board, with an optional 3D board in settings (three.js via react-three-fiber, loaded on demand: drag to turn, pinch or scroll to zoom, pieces drop in); icons are 3D models (`apps/web/src/icons/models.ts`) rendered to `apps/web/public/icons` by `npm run icons`, so the game loads only the pictures; the six main terrain tiles are realistic Blender renders built entirely from code (`apps/web/scripts/blender/tiles.py`, `npm run tiles:blender`, needs Blender 4+), and the scenario tiles are painted procedurally (`apps/web/src/tiles/paint.ts`, `npm run tiles`), both to `apps/web/public/tiles`; highlights only legal spots; keyboard shortcuts (R, E, T, B, Esc); responsive down to 360 px. |
 
 ## Rules implemented

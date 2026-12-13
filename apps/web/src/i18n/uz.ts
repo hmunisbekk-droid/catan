@@ -319,6 +319,7 @@ export const uz: Dict = {
     closed: 'Bu xona administrator tomonidan yopildi.',
     expired: 'Seans muddati tugadi — sahifani yangilang va taxallus tanlang.',
     restarting: 'Server yangilanish uchun qayta ishga tushmoqda. Davom etayotgan o‘yinlar tugaydi.',
+    restartingKept: 'Server yangilanmoqda — bir zumda qayta ulanadi. O‘yiningiz saqlangan.',
     requestFailed: (status) => `Soʻrov bajarilmadi (${status})`,
   },
 

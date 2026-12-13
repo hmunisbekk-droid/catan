@@ -4,8 +4,8 @@ services:
   - type: web
     name: hex-settlers
     runtime: node
-    # Free: sleeps after ~15 minutes without visitors (about a minute to wake up),
-    # and saved games are lost when it restarts or redeploys.
+    # Free: sleeps after ~15 minutes without visitors (about a minute to wake up).
+    # Games survive restarts only with the Upstash keys below.
     # For an always-on server that keeps saved games, use "starter" and
     # uncomment the disk below.
     plan: free
@@ -23,6 +23,12 @@ services:
       # once and keeps it.
       - key: SESSION_SECRET
         generateValue: true
+      # Saved games, in a free Upstash Redis database (upstash.com → Redis → REST API).
+      # Without these the free plan forgets games on every restart. Filled in on Render, not here.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       # With the disk below, also set DATA_DIR so games are saved on it:
       # - key: DATA_DIR
       #   value: /var/data

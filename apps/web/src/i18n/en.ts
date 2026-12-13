@@ -322,6 +322,7 @@ export const en = {
     closed: 'This room was closed by an admin.',
     expired: 'Your session expired — reload and pick a nickname.',
     restarting: 'The server is restarting for an update. Games in progress will end.',
+    restartingKept: 'The server is updating — reconnecting in a moment. Your game is saved.',
     requestFailed: (status: number) => `Request failed (${status})`,
   },
 
