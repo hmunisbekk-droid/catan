@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, webcrypto } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual, webcrypto } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -162,11 +162,42 @@ export function validName(name: unknown): string | null {
   return n;
 }
 
+// A guest login carries its own id and name, signed with SESSION_SECRET. The server can check
+// it without having stored it, so logins keep working after a restart wipes memory (the free
+// host keeps no files). Without SESSION_SECRET (local development) a random secret is used,
+// and logins last until the server stops.
+const SECRET = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
+const sign = (body: string) => createHmac('sha256', SECRET).update(body).digest('base64url');
+
 export function createGuest(name: string): User {
-  const u: User = { id: randomUUID(), token: randomBytes(24).toString('hex'), name, createdAt: Date.now() };
+  const id = randomUUID();
+  const createdAt = Date.now();
+  const body = Buffer.from(JSON.stringify({ id, name, createdAt })).toString('base64url');
+  const u: User = { id, token: `${body}.${sign(body)}`, name, createdAt };
   users.set(u.token, u);
   save();
   return u;
+}
+
+/** The user a login belongs to, or null if it is forged, malformed or unknown. */
+export function userFromToken(token: unknown): User | null {
+  if (typeof token !== 'string') return null;
+  const known = users.get(token);
+  if (known) return known;
+  const [body, mac, extra] = token.split('.');
+  if (!body || !mac || extra !== undefined) return null;
+  const want = Buffer.from(sign(body));
+  const got = Buffer.from(mac);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+  try {
+    const { id, name, createdAt } = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (typeof id !== 'string' || typeof name !== 'string' || typeof createdAt !== 'number') return null;
+    const u: User = { id, token, name, createdAt };
+    users.set(token, u);
+    return u;
+  } catch {
+    return null;
+  }
 }
 
 // ------------------------------------------------------------------ rooms

@@ -26,6 +26,7 @@ import {
   settleVote,
   startGame,
   tick,
+  userFromToken,
   users,
   validName,
   type Room,
@@ -40,7 +41,6 @@ app.use(express.json({ limit: '32kb' }));
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: true } });
 
-const userFromToken = (t: unknown): User | null => (typeof t === 'string' && users.get(t)) || null;
 const auth = (req: express.Request) => userFromToken(req.headers.authorization?.replace(/^Bearer /, ''));
 
 // ------------------------------------------------------------------ REST
@@ -386,6 +386,14 @@ setInterval(() => {
 const portArg = process.argv.indexOf('--port');
 const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.PORT ?? 3001));
 http.listen(PORT, () => console.log(`Catan server on http://localhost:${PORT}`));
+
+// The host stops the server for an update or a restart. Games live only in memory on the free
+// plan, so tell everyone at the table why their game is about to disappear.
+process.once('SIGTERM', () => {
+  console.log('Stopping: telling players the server is restarting.');
+  io.emit('server:restarting');
+  setTimeout(() => process.exit(0), 1000).unref();
+});
 
 // Render's free plan stops the server after ~15 minutes without visitors. Visiting the
 // public address through Render's front door every 10 minutes counts as a visitor, so the

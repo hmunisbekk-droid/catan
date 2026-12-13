@@ -321,6 +321,7 @@ export const en = {
     kicked: 'The host removed you from this room.',
     closed: 'This room was closed by an admin.',
     expired: 'Your session expired — reload and pick a nickname.',
+    restarting: 'The server is restarting for an update. Games in progress will end.',
     requestFailed: (status: number) => `Request failed (${status})`,
   },
 

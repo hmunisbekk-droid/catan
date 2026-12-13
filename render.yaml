@@ -19,6 +19,10 @@ services:
       # The public address the server visits to keep itself awake.
       - key: PUBLIC_URL
         value: https://nastolki.uz
+      # Signs guest logins so they keep working after a restart. Render makes up the value
+      # once and keeps it.
+      - key: SESSION_SECRET
+        generateValue: true
       # With the disk below, also set DATA_DIR so games are saved on it:
       # - key: DATA_DIR
       #   value: /var/data
