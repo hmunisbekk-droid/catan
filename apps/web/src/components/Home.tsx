@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type Mode } from '@hex/engine';
-import { api, getSession, setSession, signIn, type Session } from '../api';
+import { api, ensureSession, getSession, setSession, signIn, type Session } from '../api';
 import { navigate } from '../nav';
 import { BRAND, HEX_PATH } from '../site';
 import { message, useT } from '../i18n';
@@ -53,11 +53,9 @@ export function Home() {
   async function ensure(): Promise<boolean> {
     setError('');
     try {
-      if (session && session.name === name.trim()) {
-        await api('/api/me');
-        return true;
-      }
-      const s = await signIn(name.trim());
+      // Same nickname as the saved login: reuse it, or get a fresh one if the server forgot it.
+      const kept = session && session.name === name.trim() ? await ensureSession() : null;
+      const s = kept ?? (await signIn(name.trim()));
       setS(s);
       return true;
     } catch (e) {

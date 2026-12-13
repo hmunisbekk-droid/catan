@@ -612,3 +612,11 @@ a.button.primary {
 .menu-pop .lang-switch { box-shadow: none; margin-bottom: 6px; }
 .topline { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-bottom: 8px; width: 100%; }
 .topline.spread { justify-content: space-between; }
+
+/* Phones and tablets: SVG blur and shadow filters are redrawn on every frame of a drag or an
+   animation, which made the board lag. Touch screens get the board without them. */
+@media (pointer: coarse) {
+  .board [filter] { filter: none; }
+  .corner-target .dot { filter: none; }
+  .modal-backdrop, .deck-dialog::backdrop { backdrop-filter: none; }
+}

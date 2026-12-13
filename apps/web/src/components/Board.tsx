@@ -114,7 +114,27 @@ function hexLabel(h: Hex) {
 
 export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, highlights = {}, onCorner, onEdge, onHex, onShip, interactive }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+  // The state only triggers re-renders; viewRef holds the current view.
+  const [, setViewState] = useState({ k: 1, x: 0, y: 0 });
+  // Dragging and pinching move the board by changing one transform directly, and React
+  // re-renders the board only once the gesture pauses. Re-rendering hundreds of shapes on
+  // every finger movement is what made the board lag on phones.
+  const viewRef = useRef({ k: 1, x: 0, y: 0 });
+  const layerRef = useRef<SVGGElement>(null);
+  const commit = useRef<ReturnType<typeof setTimeout>>();
+  type View = typeof viewRef.current;
+  const setView = (next: View | ((v: View) => View), live = false) => {
+    const v = typeof next === 'function' ? next(viewRef.current) : next;
+    viewRef.current = v;
+    if (!live) {
+      clearTimeout(commit.current);
+      return setViewState(v);
+    }
+    layerRef.current?.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`);
+    clearTimeout(commit.current);
+    commit.current = setTimeout(() => setViewState(viewRef.current), 200);
+  };
+  useEffect(() => () => clearTimeout(commit.current), []);
   const drag = useRef<{ pointers: Map<number, { x: number; y: number }>; moved: boolean; dist: number }>({
     pointers: new Map(),
     moved: false,
@@ -154,7 +174,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     if (!el || !interactive) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY);
+      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY, true);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -169,13 +189,13 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     return { x: ox + (clientX - r.left) * scale, y: oy + (clientY - r.top) * scale, scale };
   }
 
-  function zoomAt(f: number, cx: number, cy: number) {
+  function zoomAt(f: number, cx: number, cy: number, live = false) {
     setView((v) => {
       const k = Math.min(4, Math.max(0.6, v.k * f));
       const p = toBoard(cx, cy);
       const real = k / v.k;
       return { k, x: p.x - (p.x - v.x) * real, y: p.y - (p.y - v.y) * real };
-    });
+    }, live);
   }
 
   function zoomCenter(f: number) {
@@ -210,12 +230,12 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
             if (!d.moved) (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
             d.moved = true;
             const { scale } = toBoard(0, 0);
-            setView((v) => ({ ...v, x: v.x + dx * scale, y: v.y + dy * scale }));
+            setView((v) => ({ ...v, x: v.x + dx * scale, y: v.y + dy * scale }), true);
           } else if (d.pointers.size === 2) {
             d.pointers.set(e.pointerId, cur);
             const [a, b] = [...d.pointers.values()];
             const dist = Math.hypot(a.x - b.x, a.y - b.y);
-            if (d.dist) zoomAt(dist / d.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+            if (d.dist) zoomAt(dist / d.dist, (a.x + b.x) / 2, (a.y + b.y) / 2, true);
             d.dist = dist;
             d.moved = true;
             return;
@@ -552,13 +572,15 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     );
   }
 
+  // A game update during a drag must not snap the board back to where the drag began.
+  const live = viewRef.current;
   const r = bounds;
   const vb = `${r.x} ${r.y} ${r.w} ${r.h}`;
   return (
     <div className="board-wrap">
       <svg ref={svgRef} viewBox={vb} className="board" preserveAspectRatio="xMidYMid meet" {...pointerHandlers}>
         <BoardDefs />
-        <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+        <g ref={layerRef} transform={`translate(${live.x},${live.y}) scale(${live.k})`}>
           {layers}
         </g>
       </svg>

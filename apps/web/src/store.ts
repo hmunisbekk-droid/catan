@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { io, type Socket } from 'socket.io-client';
 import type { Action, Color, GameSettings, GameView } from '@hex/engine';
-import { getSession } from './api';
+import { ensureSession, getSession } from './api';
 import { initialLang, saveLang, type Lang } from './i18n/lang';
 import { message, tNow } from './i18n';
 
@@ -137,7 +137,14 @@ export const useStore = create<Store>((set, get) => ({
     socket.on('chat:history', (chat: ChatMessage[]) => set({ chat }));
     socket.on('chat:message', (m: ChatMessage) => set({ chat: [...get().chat.slice(-199), m] }));
     socket.on('game:error', (e: { code: string; message: string }) => get().toast(message(e.message), 'error'));
-    socket.on('auth:error', () => get().toast(tNow().toasts.expired, 'error'));
+    // The server forgot this login (it restarted): sign in again with the same nickname and
+    // rejoin once. A second rejection means something else is wrong, so say so.
+    socket.on('auth:error', async () => {
+      const before = session?.token;
+      const fresh = await ensureSession();
+      if (fresh && fresh.token !== before) get().join(code, spectate);
+      else get().toast(tNow().toasts.expired, 'error');
+    });
   },
 
   leave() {

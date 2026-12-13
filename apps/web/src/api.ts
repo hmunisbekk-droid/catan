@@ -31,15 +31,27 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-/** Make sure there is a valid guest session; returns null if a nickname is needed. */
+/** True when the saved guest login is still known to the server. A free-plan restart forgets
+ *  every guest, so an old login can stop working at any time. */
+async function stillValid(): Promise<boolean> {
+  try {
+    await api('/api/me');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Make sure there is a valid guest session; returns null if a nickname is needed. A login the
+ *  server has forgotten is replaced by a new guest with the same nickname, without asking. */
 export async function ensureSession(): Promise<Session | null> {
   const s = getSession();
   if (!s) return null;
+  if (await stillValid()) return s;
+  setSession(null);
   try {
-    await api('/api/me');
-    return s;
+    return await signIn(s.name);
   } catch {
-    setSession(null);
     return null;
   }
 }
