@@ -90,7 +90,7 @@ export function LogLine({ line, game }: { line: LogLineData; game: GameView }) {
   const steal = fx?.k === 'steal' && (fx.from === game.me || fx.to === game.me) ? (fx.from === game.me ? 'bad' : 'good') : '';
   const seven = fx?.k === 'roll' && fx.dice[0] + fx.dice[1] === 7 ? 'bad' : '';
   return (
-    <div className={`log-line ${fx?.k ?? ''} ${steal || seven}`}>
+    <div className={`log-line event-${fx?.k ?? 'note'} ${steal || seven}`}>
       <span className="log-icon" aria-hidden>{(() => { const i = logIcon(line); return i ? <Icon name={i} size={20} /> : '•'; })()}</span>
       <span className="log-text"><RichText text={logLine(line.text, t)} game={game} /></span>
     </div>
@@ -201,10 +201,10 @@ export function SidePanel({ game, onClose, onTab }: { game: GameView; onClose: (
     <div className="side-inner">
       <div className="tabs">
         <button className={tab === 'log' ? 'selected' : ''} onClick={() => setTab('log')}>
-          <span aria-hidden>📜</span> {t.chat.log}
+          <Icon name="cards" size={20} /> {t.chat.log}
         </button>
         <button className={tab === 'chat' ? 'selected' : ''} onClick={() => setTab('chat')}>
-          <span aria-hidden>💬</span> {t.chat.chat}
+          <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden><path d="M3 4h18v13H9l-6 4ZM7 9h10M7 13h6"/></svg> {t.chat.chat}
           {unread > 0 && <span className="badge-count" aria-label={t.chat.unread(unread)}>{unread}</span>}
         </button>
         <button className="show-mobile" onClick={onClose} aria-label={t.chat.closePanel}>
@@ -221,7 +221,7 @@ export function SidePanel({ game, onClose, onTab }: { game: GameView; onClose: (
         <ChatPanel />
       )}
       <div className="bank small muted" aria-label={t.chat.bank}>
-        <span aria-hidden>🏦</span>
+        <Icon name="column" size={21} />
         {RESOURCES.map((r) => (
           <span key={r} className="bank-res" title={t.chat.inBank(t.res[r])}>
             <ResIcon r={r} size="1.1em" title={t.res[r]} />

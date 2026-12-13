@@ -52,10 +52,6 @@ export function BoardDefs() {
         <stop offset="60%" stopColor="#2a6ea8" />
         <stop offset="100%" stopColor="#1b4f7e" />
       </radialGradient>
-      <pattern id="waves" width="64" height="40" patternUnits="userSpaceOnUse">
-        <path d="M4,12 q6,-5 12,0 t12,0" stroke="rgba(255,255,255,0.16)" strokeWidth="1.6" fill="none" />
-        <path d="M36,32 q6,-5 12,0 t12,0" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" fill="none" />
-      </pattern>
       <radialGradient id="token" cx="40%" cy="35%" r="70%">
         <stop offset="0%" stopColor="#fffaf0" />
         <stop offset="70%" stopColor="#f1e5c8" />

@@ -47,7 +47,7 @@ function sourceHex(r: Resource): Pt | null {
 function flash(g: GameView, pid: string, color: string) {
   const el = pid === g.me ? document.querySelector('.hand') : document.querySelector(`.players [data-pid="${pid}"]`);
   el?.animate(
-    [{ boxShadow: `0 0 0 0 ${color}` }, { boxShadow: `0 0 0 6px ${color}` }, { boxShadow: `0 0 0 0 ${color}` }],
+    [{ boxShadow: `0 0 0 0 ${color}` }, { boxShadow: `0 0 16px 2px ${color}` }, { boxShadow: `0 0 0 0 ${color}` }],
     { duration: 900, easing: 'ease-out' },
   );
 }

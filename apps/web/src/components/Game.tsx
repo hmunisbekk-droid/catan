@@ -6,6 +6,7 @@ import { BoardSvg, type Highlights } from './Board';
 
 // The 3D board loads separately, so the flat board and the lobby don't wait for three.js.
 const Board3D = lazy(() => import('./Board3D'));
+import { Icon } from '../art';
 import { Players } from './Players';
 import { HandBar, type Tool } from './Hand';
 import { SidePanel, useUnreadChat } from './Chat';
@@ -172,7 +173,8 @@ export function Game({ onExit }: { onExit: () => void }) {
   return (
     <div className="game">
       <header className="topbar">
-        <div className="row gap">
+        <div className="table-title">
+          <Icon name="ship" size={46} />
           <strong className="brand">Hex Settlers</strong>
           <span className="muted small hide-mobile">
             {t.game.info(modeName, g.vpTarget, room?.code ?? '')}
@@ -185,7 +187,7 @@ export function Game({ onExit }: { onExit: () => void }) {
         <div className="row gap">
           <SettingsMenu />
           <button className="show-mobile side-toggle" onClick={() => setSideOpen((o) => !o)} aria-label={t.game.logAndChat(unread)}>
-            <span aria-hidden>📜💬</span>
+            <span aria-hidden><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden><path d="M3 4h18v13H9l-6 4ZM7 9h10M7 13h6"/></svg></span>
             {unread > 0 && <span className="badge-count">{unread}</span>}
           </button>
           <button onClick={onExit}>{t.common.leave}</button>
@@ -288,7 +290,7 @@ function SettingsMenu() {
   return (
     <div className="menu">
       <button aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={t.game.settings}>
-        ⚙
+        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
       </button>
       {open && (
         <div className="menu-pop card">

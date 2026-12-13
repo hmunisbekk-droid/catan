@@ -186,7 +186,7 @@ test('one person fills the room with bots and plays with them', async ({ browser
   await host.getByRole('button', { name: "I'm ready" }).click();
   await host.getByRole('button', { name: 'Start game' }).click();
   await expect(status(host)).toBeVisible();
-  await expect(host.locator('.player', { hasText: 'Bot Ada' })).toContainText('🤖');
+  await expect(host.locator('.player', { hasText: 'Bot Ada' }).locator('.tag')).toHaveText('bot');
 
   // The person places their pieces and plays two turns; the bots do the rest.
   const log = await playUntil([host], (l) => l.filter((x) => x === 'end').length >= 2, 200);

@@ -16,7 +16,9 @@ for (const mode of ['base', 'seas'] as const) {
     await host.getByRole('button', { name: 'Start game' }).click();
     await expect(status(host)).toBeVisible();
     await playUntil([host], (l) => l.filter((x) => x === 'end').length >= 2, 200);
-    await host.waitForTimeout(800);
+    // Wait for the bot turns and transient card animations to finish.
+    await expect(status(host)).toContainText('Roll the dice');
+    await expect(host.locator('.fly-card, .fx-banner, .gain')).toHaveCount(0);
     await host.screenshot({ path: `${dir}/${mode}-desktop.png` });
     for (let i = 0; i < 3; i++) await host.getByRole('button', { name: 'Zoom in' }).click();
     await host.waitForTimeout(300);

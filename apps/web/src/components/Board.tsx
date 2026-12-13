@@ -143,7 +143,9 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     }
     const pirate = game?.board.pirateHex ? byId.get(game.board.pirateHex) : undefined;
     if (pirate) { const c = hexCenter(pirate.q, pirate.r); add(c.x, c.y, 0.7); }
-    return { x: minX * S, y: minY * S, w: (maxX - minX) * S, h: (maxY - minY) * S };
+    // Include sea around the outermost harbors in both the viewBox and pointer math.
+    const pad = 0.14;
+    return { x: (minX - pad) * S, y: (minY - pad) * S, w: (maxX - minX + 2 * pad) * S, h: (maxY - minY + 2 * pad) * S };
   }, [hexes, harbors, geo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom (desktop) — needs a non-passive listener.
@@ -556,9 +558,7 @@ export function BoardSvg({ hexes, harbors, geo, game, scenario: scenarioProp, hi
     <div className="board-wrap">
       <svg ref={svgRef} viewBox={vb} className="board" preserveAspectRatio="xMidYMid meet" {...pointerHandlers}>
         <BoardDefs />
-        <rect x={r.x - r.w * 2} y={r.y - r.h * 2} width={r.w * 5} height={r.h * 5} fill="url(#ocean)" />
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-          <rect x={r.x - r.w * 2} y={r.y - r.h * 2} width={r.w * 5} height={r.h * 5} fill="url(#waves)" />
           {layers}
         </g>
       </svg>

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { RESOURCES, WONDERS, WONDER_LEVELS, type DevCard, type GameView, type Hand, type WonderId } from '@hex/engine';
 import { useStore } from '../store';
-import { COST_LIST, RES_COLOR } from '../ui';
+import { COST_LIST } from '../ui';
 import { tNow, useT } from '../i18n';
-import { Icon, ResIcon } from '../art';
+import { Icon, ResIcon, tileUrl } from '../art';
 
 export type Tool = 'road' | 'ship' | 'settlement' | 'city' | 'moveShip' | 'harbor' | null;
+
+const terrain = { brick: 'hills', lumber: 'forest', wool: 'pasture', ore: 'mountains', grain: 'fields' };
 
 const afford = (h: Hand, cost: Partial<Hand>) => RESOURCES.every((r) => h[r] >= (cost[r] ?? 0));
 
@@ -79,7 +81,10 @@ export function HandBar({
   const diceKey = dice ? `${g.turn.number}-${dice.join()}` : '';
 
   useEffect(() => {
-    if (!diceKey || reduceMotion) return;
+    if (!diceKey || reduceMotion) {
+      setRolling(false);
+      return;
+    }
     setRolling(true);
     const t = setTimeout(() => setRolling(false), 650);
     return () => clearTimeout(t);
@@ -91,9 +96,15 @@ export function HandBar({
     const mine = lp.gains[me.id];
     if (!mine) return;
     setGain(mine);
+  }, [lp?.n, me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A quick turn change clears lastProduction before the badge finishes.
+  // Keep its timer tied to the displayed gain so it still expires.
+  useEffect(() => {
+    if (!gain) return;
     const t = setTimeout(() => setGain(null), 1800);
     return () => clearTimeout(t);
-  }, [lp?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gain]);
 
   if (!me) {
     return (
@@ -138,8 +149,8 @@ export function HandBar({
       <div className="hand" aria-label={t.hand.resources}>
         {RESOURCES.map((r) => (
           <div key={r} data-res={r} className={`rcard ${hand[r] ? '' : 'zero'} ${gain?.[r] && !reduceMotion ? 'bump' : ''}`} title={RES_LABEL[r]}>
-            <span className="rcard-art" style={{ background: `radial-gradient(circle at 50% 35%, #fffaf0 0%, ${RES_COLOR[r]} 140%)` }}>
-              <ResIcon r={r} size={46} />
+            <span className="rcard-art" style={{ backgroundImage: `url(${tileUrl(terrain[r])})` }}>
+              <ResIcon r={r} size={46} title={RES_LABEL[r]} />
             </span>
             <span className="rcount">{hand[r]}</span>
             <span className="rname">{RES_LABEL[r]}</span>
@@ -163,10 +174,9 @@ export function HandBar({
             )}
           </div>
         ))}
-        {devCounts.size === 0 && <small className="muted">{t.hand.noDev}</small>}
       </div>
 
-      <div className="build" aria-label={t.hand.build}>
+      <div className={seas ? 'build sailing' : 'build'} aria-label={t.hand.build}>
         {build.map((b) => (
           <button
             key={b.tool}
@@ -238,7 +248,7 @@ export function HandBar({
               <Die n={dice[1]} rolling={rolling} />
             </>
           ) : (
-            <span className="muted small">—</span>
+            <Icon name="dice" size={48} />
           )}
         </div>
         {myTurn && g.phase === 'roll' && !g.turn.freeRoads ? (

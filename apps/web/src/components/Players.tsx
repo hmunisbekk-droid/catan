@@ -22,17 +22,21 @@ export function Players({ game }: { game: GameView }) {
         const online = seat?.connected ?? true;
         const waiting = game.pendingDiscards[p.id] !== undefined || game.pendingGold[p.id] !== undefined;
         return (
-          <div key={p.id} data-pid={p.id} className={`player ${active ? 'active' : ''} ${p.id === game.me ? 'me' : ''}`} style={{ borderColor: c.fill }}>
+          <div key={p.id} data-pid={p.id} className={`player ${active ? 'active' : ''} ${p.id === game.me ? 'me' : ''}`} style={{ "--seat": c.fill, "--shade": c.stroke, "--contrast": c.text } as React.CSSProperties}>
+            <div className="crest" role="img" aria-label={t.lobby.colors[p.color]}>
+              <svg viewBox="0 0 32 32" aria-hidden>
+                <path fill="currentColor" d="M4 13 16 4l12 9v2h-3v12h-7v-8h-4v8H7V15H4zm16-7h4v5l-4-3z" />
+              </svg>
+            </div>
             <div className="player-head">
-              <span className="swatch" style={{ background: c.fill, borderColor: c.stroke }} aria-label={t.lobby.colors[p.color]} />
               <b className="pname">{p.name}</b>
               {p.id === game.me && <span className="tag">{pl.you}</span>}
-              {seat?.bot && <span className="tag" title={pl.computer(t.lobby.botLevels[seat.botLevel ?? 'normal'])}>🤖</span>}
+              {seat?.bot && <span className="tag" title={pl.computer(t.lobby.botLevels[seat.botLevel ?? 'normal'])}>{t.lobby.bot}</span>}
               {!online && <span className="tag warn">{pl.reconnecting}</span>}
               {waiting && <span className="tag">{pl.choosing}</span>}
             </div>
             <div className="player-vp" title={pl.publicVp}>
-              {p.vp ?? p.publicVP}
+              <Icon name="star" size={18} /> {p.vp ?? p.publicVP}
               <small> {t.common.vp}</small>
             </div>
             <div className="player-stats">

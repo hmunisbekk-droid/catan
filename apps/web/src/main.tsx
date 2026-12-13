@@ -8,6 +8,7 @@ import { Rules } from './components/Rules';
 import { ConfirmModal, Toasts } from './components/Toasts';
 import './styles.css';
 import './catalog.css';
+import './table.css';
 
 function App() {
   const [path, setPath] = useState(location.pathname);
