@@ -5,12 +5,14 @@
 // module does nothing and the server saves to a file as before.
 
 const KEY = process.env.STATE_KEY || 'nastolki:state';
-const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+/** A setting as pasted, without surrounding spaces or quotes (Upstash shows them quoted). */
+const setting = (name: string) => process.env[name]?.trim().replace(/^(["'])(.*)\1$/, '$2').trim() || undefined;
+const TOKEN = setting('UPSTASH_REDIS_REST_TOKEN');
 
 /** The database's web address, or undefined if it is missing or not a web address. The value is
  *  never written to the log: a key pasted into the wrong box would end up there. */
 function databaseUrl(): string | undefined {
-  const raw = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const raw = setting('UPSTASH_REDIS_REST_URL');
   if (!raw) return undefined;
   try {
     const url = new URL(raw);
