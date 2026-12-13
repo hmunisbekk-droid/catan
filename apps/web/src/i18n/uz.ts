@@ -428,8 +428,8 @@ export const uz: Dict = {
   },
 
   rules: {
-    back: '← Hex Settlers',
-    title: 'Hex Settlers qanday oʻynaladi',
+    back: '← Catan',
+    title: 'Catan qanday oʻynaladi',
     goal: 'Maqsad',
     goalText:
       'Gʻalaba ochkolari maqsadiga **oʻz navbatingizda** birinchi boʻlib yeting: Klassikda 10 ochko, Ochiq dengizda 13 ochko. Qishloq 1 ochko, shahar 2 ochko. «Eng uzun yoʻl / yoʻnalish» va «Eng katta qoʻshin» 2 ochkodan, yashirin «Gʻalaba ochkosi» kartalari 1 ochkodan beradi (ular avtomatik hisoblanadi).',
@@ -454,13 +454,14 @@ export const uz: Dict = {
       '**Quring:** yoʻl, qishloq, shahar, rivojlanish kartalarini sotib oling. Soʻng navbatni yakunlang.',
     ],
     devTitle: 'Rivojlanish kartalari',
-    devList: [
-      '**Ritsar** — qaroqchini suring va karta oʻgʻirlang. 3 tadan ortiq va eng koʻp ritsar oʻynagan «Eng katta qoʻshin»ni oladi.',
-      '**Yoʻl qurilishi** — 2 ta bepul yoʻl (yoki kema) qoʻying.',
-      '**Moʻl-koʻllik yili** — bankdan istalgan 2 ta resurs oling.',
-      '**Monopoliya** — resursni ayting; hamma sizga oʻzidagi hammasini beradi.',
-      '**Gʻalaba ochkosi** — yashirin 1 ochko.',
-    ],
+    armShip: '**Ritsar** — birinchi oddiy kemangizni harbiy kemaga aylantiring.',
+    devList: {
+      knight: '**Ritsar** — qaroqchini suring va karta oʻgʻirlang. 3 tadan ortiq va eng koʻp ritsar oʻynagan «Eng katta qoʻshin»ni oladi.',
+      roadBuilding: '**Yoʻl qurilishi** — 2 ta bepul yoʻl (yoki kema) qoʻying.',
+      yearOfPlenty: '**Moʻl-koʻllik yili** — bankdan istalgan 2 ta resurs oling.',
+      monopoly: '**Monopoliya** — resursni ayting; hamma sizga oʻzidagi hammasini beradi.',
+      vp: '**Gʻalaba ochkosi** — yashirin 1 ochko.',
+    },
     devNote: 'Navbatda bitta rivojlanish kartasi, navbatning istalgan paytida (hatto zar tashlashdan oldin) — lekin sotib olingan navbatda emas.',
     seasTitle: 'Ochiq dengiz',
     seasList: [
@@ -563,7 +564,7 @@ export const uz: Dict = {
     choose2: '2 ta resurs tanlang',
     chooseWho: 'Kim bilan savdo qilishni tanlang',
     claimFirst: 'Avval moʻjizani egallang',
-    players34: 'Hex Settlers 3–4 kishi bilan oʻynaladi',
+    players34: 'Catan 3–4 kishi bilan oʻynaladi',
     nameRes: 'Resursni tanlang',
     noOffer: 'Bunday taklif yoʻq',
     notYourOffer: 'Bu sizning taklifingiz emas',

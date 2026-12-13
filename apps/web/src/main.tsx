@@ -9,6 +9,7 @@ import { ConfirmModal, Toasts } from './components/Toasts';
 import './styles.css';
 import './catalog.css';
 import './table.css';
+import './play.css';
 
 function App() {
   const [path, setPath] = useState(location.pathname);
@@ -17,12 +18,13 @@ function App() {
     window.addEventListener('popstate', on);
     return () => window.removeEventListener('popstate', on);
   }, []);
+  const route = path.replace(/^\/hex-settlers(?=\/|$)/, HEX_PATH);
   const room = path.match(/^\/room\/([A-Za-z0-9]{6})/);
   const page = room ? (
     <RoomPage code={room[1].toUpperCase()} spectate={location.search.includes('spectate')} />
-  ) : path === `${HEX_PATH}/rules` || path === '/rules' ? (
+  ) : route === `${HEX_PATH}/rules` || route === '/rules' ? (
     <Rules />
-  ) : path === HEX_PATH || path === `${HEX_PATH}/` ? (
+  ) : route === HEX_PATH || route === `${HEX_PATH}/` ? (
     <Home />
   ) : (
     <Portal />

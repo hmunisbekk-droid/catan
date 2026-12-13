@@ -1,12 +1,33 @@
 import { useMemo, useState } from 'react';
-import { BOT_LEVELS as LEVELS, COLORS, MODES, buildGeometry, generateScenario, type BotLevel, type GameSettings } from '@hex/engine';
+import { BOT_LEVELS as LEVELS, COLORS, buildGeometry, generateScenario, type BotLevel, type GameSettings } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR } from '../ui';
 import { BoardSvg } from './Board';
 import { ChatPanel } from './Chat';
 import { useT } from '../i18n';
+import { ModePicker } from './ModePicker';
 import { LangSwitch } from './LangSwitch';
 
+
+function Setting<T extends string | number | boolean>({ label, value, choices, disabled, change }: {
+  label: string;
+  value: T;
+  choices: [T, string][];
+  disabled: boolean;
+  change: (value: T) => void;
+}) {
+  return (
+    <fieldset disabled={disabled}>
+      <legend>{label}</legend>
+      <div>
+        {choices.map(([option, text]) => (
+          <button key={String(option)} aria-pressed={value === option}
+            onClick={() => { if (value !== option) change(option); }}>{text}</button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export function Lobby({ me, onExit }: { me: string; onExit: () => void }) {
   const { room, emit } = useStore();
@@ -142,49 +163,21 @@ export function Lobby({ me, onExit }: { me: string; onExit: () => void }) {
         )}
 
         <h2>{t.lobby.options}</h2>
-        <div className="options">
-          <label className="field">
-            <span>{t.lobby.mode}</span>
-            <select disabled={!isHost} value={settings.mode} onChange={(e) => update({ mode: e.target.value as GameSettings['mode'] })}>
-              {MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {t.modes[m.id].name} ({m.vpTarget} {t.common.vp})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>{t.lobby.tokens}</span>
-            <select disabled={!isHost} value={settings.tokenMethod} onChange={(e) => update({ tokenMethod: e.target.value as GameSettings['tokenMethod'] })}>
-              <option value="random">{t.lobby.tokensRandom}</option>
-              <option value="alphabetical">{t.lobby.tokensSpiral}</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>{t.lobby.phases}</span>
-            <select disabled={!isHost} value={settings.separatePhases ? 'sep' : 'comb'} onChange={(e) => update({ separatePhases: e.target.value === 'sep' })}>
-              <option value="comb">{t.lobby.phasesCombined}</option>
-              <option value="sep">{t.lobby.phasesSeparate}</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>{t.lobby.timer}</span>
-            <select disabled={!isHost} value={settings.turnTimer} onChange={(e) => update({ turnTimer: Number(e.target.value) as GameSettings['turnTimer'] })}>
-              <option value={0}>{t.lobby.off}</option>
-              <option value={60}>{t.lobby.seconds(60)}</option>
-              <option value={90}>{t.lobby.seconds(90)}</option>
-              <option value={120}>{t.lobby.seconds(120)}</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>{t.lobby.visibility}</span>
-            <select disabled={!isHost} value={room.isPublic ? 'pub' : 'priv'} onChange={(e) => emit('room:updateSettings', { isPublic: e.target.value === 'pub' })}>
-              <option value="priv">{t.lobby.private}</option>
-              <option value="pub">{t.lobby.public}</option>
-            </select>
-          </label>
+        <ModePicker mode={settings.mode} onChange={isHost ? mode => update({ mode }) : undefined} compact />
+        <div className="room-settings">
+          <Setting label={t.lobby.tokens} disabled={!isHost} value={settings.tokenMethod}
+            choices={[[ 'random', t.lobby.tokensRandom ], [ 'alphabetical', t.lobby.tokensSpiral ]]}
+            change={tokenMethod => update({ tokenMethod })} />
+          <Setting label={t.lobby.phases} disabled={!isHost} value={settings.separatePhases}
+            choices={[[false, t.lobby.phasesCombined], [true, t.lobby.phasesSeparate]]}
+            change={separatePhases => update({ separatePhases })} />
+          <Setting label={t.lobby.timer} disabled={!isHost} value={settings.turnTimer}
+            choices={[[0, t.lobby.off], [60, t.lobby.seconds(60)], [90, t.lobby.seconds(90)], [120, t.lobby.seconds(120)]]}
+            change={turnTimer => update({ turnTimer })} />
+          <Setting label={t.lobby.visibility} disabled={!isHost} value={room.isPublic}
+            choices={[[false, t.lobby.private], [true, t.lobby.public]]}
+            change={isPublic => emit('room:updateSettings', { isPublic })} />
         </div>
-        <p className="muted small">{mode.description}</p>
         {mode.rules.length > 1 && (
           <ul className="small mode-rules">
             {mode.rules.map((r) => (

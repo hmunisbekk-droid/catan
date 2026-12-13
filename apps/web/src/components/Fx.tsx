@@ -3,17 +3,18 @@
 // new log lines, so every player sees the same thing (a stolen card's face is only
 // shown to the thief and the victim).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PRODUCES, RESOURCES, type GameView, type Hand, type LogFx, type Resource } from '@hex/engine';
+import { PRODUCES, RESOURCES, type DevCard, type GameView, type Hand, type LogFx, type Resource } from '@hex/engine';
 import { useStore } from '../store';
 import { PLAYER_COLOR, RES_COLOR } from '../ui';
 import { tNow } from '../i18n';
 import { Icon, ResIcon, type IconName } from '../art';
+import { cardArt } from './DevelopmentCards';
 import { play } from '../sound';
 
 type Face = Resource | 'back' | 'dev' | 'cloth';
 type Pt = { x: number; y: number };
 interface Flight { id: number; face: Face; from: Pt; to: Pt; delay: number }
-interface Banner { id: number; icon: IconName; text: string; tone: 'bad' | 'good' | 'info' }
+interface Banner { card?: DevCard; id: number; icon: IconName; text: string; tone: 'bad' | 'good' | 'info' }
 
 let nextId = 0;
 const MAX_CARDS = 4; // per flight group, so a big Monopoly doesn't flood the screen
@@ -109,7 +110,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
           break;
         case 'devPlay':
           fly(['dev'], () => playerAt(g, fx.pid), bankAt);
-          say({ icon: fx.card === 'knight' ? 'knight' : 'dev', text: tNow().fx.plays(fx.pid === g.me ? null : name(fx.pid), tNow().dev[fx.card]), tone: 'info' });
+          say({ card: fx.card, icon: fx.card === 'knight' ? 'knight' : 'dev', text: tNow().fx.plays(fx.pid === g.me ? null : name(fx.pid), tNow().dev[fx.card]), tone: 'info' });
           break;
         case 'plenty':
           fly(handCards(fx.hand), bankAt, (f) => playerAt(g, fx.pid, f), 300);
@@ -120,7 +121,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
             fly(Array<Face>(n).fill(fx.res), (f) => playerAt(g, pid, f), (f) => playerAt(g, fx.pid, f), 300 + i * 200);
             flash(g, pid, 'rgba(200,40,30,0.75)');
           });
-          say({ icon: 'coins', text: tNow().fx.monopoly(fx.pid === g.me ? null : name(fx.pid), tNow().res[fx.res], total), tone: fx.pid === g.me ? 'good' : 'bad' });
+          say({ card: 'monopoly', icon: 'coins', text: tNow().fx.monopoly(fx.pid === g.me ? null : name(fx.pid), tNow().res[fx.res], total), tone: fx.pid === g.me ? 'good' : 'bad' });
           break;
         }
         case 'bank':
@@ -160,7 +161,7 @@ export function FxLayer({ game: g }: { game: GameView }) {
       ))}
       {banner && (
         <div key={banner.id} className={`fx-banner ${banner.tone} ${reduceMotion ? '' : 'pop'}`} role="status">
-          <span className="fx-banner-icon"><Icon name={banner.icon} size={40} /></span>
+          <span className="fx-banner-icon">{banner.card ? <img className="played-card" src={cardArt(banner.card)} alt="" /> : <Icon name={banner.icon} size={40} />}</span>
           {banner.text}
         </div>
       )}

@@ -385,7 +385,7 @@ setInterval(() => {
 
 const portArg = process.argv.indexOf('--port');
 const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.PORT ?? 3001));
-http.listen(PORT, () => console.log(`Hex Settlers server on http://localhost:${PORT}`));
+http.listen(PORT, () => console.log(`Catan server on http://localhost:${PORT}`));
 
 // Render's free plan stops the server after ~15 minutes without visitors. Visiting the
 // public address through Render's front door every 10 minutes counts as a visitor, so the

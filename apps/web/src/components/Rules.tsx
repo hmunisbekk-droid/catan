@@ -3,10 +3,11 @@ import { navigate } from '../nav';
 import { HEX_PATH as GAME_PATH } from '../site';
 import { COST_LIST, TERRAIN } from '../ui';
 import { useT } from '../i18n';
+import { cardArt } from './DevelopmentCards';
 import { Rich } from '../i18n/Rich';
 import { LangSwitch } from './LangSwitch';
 import { BoardDefs, HEX_PATH, ResIcon, TerrainImage, hasTerrainArt } from '../art';
-import { MODES, RESOURCES, PRODUCES, WONDERS, type Hand, type WonderId } from '@hex/engine';
+import { MODES, RESOURCES, PRODUCES, WONDERS, type DevCard, type Hand, type WonderId } from '@hex/engine';
 
 const costText = (c: Partial<Hand>) => (
   <span className="res-list">
@@ -116,9 +117,9 @@ export function Rules() {
 
       <section className="card">
         <h2>{r.devTitle}</h2>
-        <ul>
-          {r.devList.map((x) => (
-            <li key={x}><Rich text={x} /></li>
+        <ul className="card-guide">
+          {(Object.keys(r.devList) as DevCard[]).map(type => (
+            <li key={type}><img src={cardArt(type)} alt="" /><span><Rich text={r.devList[type]} /></span></li>
           ))}
         </ul>
         <p className="small muted">{r.devNote}</p>

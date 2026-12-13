@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { getSession } from '../api';
 import { EMOTES, PLAYER_COLOR, REACTIONS } from '../ui';
 import { logLine, TOKEN_RE, useT } from '../i18n';
+import { cardArt } from './DevelopmentCards';
 import { Icon, ResIcon, type IconName } from '../art';
 
 type LogLineData = GameView['log'][number];
@@ -87,11 +88,14 @@ function RichText({ text, game }: { text: string; game: GameView }) {
 export function LogLine({ line, game }: { line: LogLineData; game: GameView }) {
   const t = useT();
   const fx = line.fx;
+  const icon = logIcon(line);
   const steal = fx?.k === 'steal' && (fx.from === game.me || fx.to === game.me) ? (fx.from === game.me ? 'bad' : 'good') : '';
   const seven = fx?.k === 'roll' && fx.dice[0] + fx.dice[1] === 7 ? 'bad' : '';
   return (
     <div className={`log-line event-${fx?.k ?? 'note'} ${steal || seven}`}>
-      <span className="log-icon" aria-hidden>{(() => { const i = logIcon(line); return i ? <Icon name={i} size={20} /> : '•'; })()}</span>
+      <span className="log-icon" aria-hidden>
+        {fx?.k === 'devPlay' ? <img className="logged-card" src={cardArt(fx.card)} alt="" /> : icon ? <Icon name={icon} size={20} /> : '•'}
+      </span>
       <span className="log-text"><RichText text={logLine(line.text, t)} game={game} /></span>
     </div>
   );

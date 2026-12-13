@@ -5,7 +5,7 @@ import type { Dict } from './i18n';
 export const BRAND = { name: 'Nastolki.uz' };
 
 /** Where the settling game lives on the site. */
-export const HEX_PATH = '/hex-settlers';
+export const HEX_PATH = '/catan';
 
 export interface GameInfo {
   id: string;
@@ -22,7 +22,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'hex-settlers',
     cover: '/settlers.webp',
-    name: 'Hex Settlers',
+    name: 'Catan',
     text: (t) => ({ blurb: t.portal.hexBlurb, facts: t.portal.hexFacts(MODES.length) }),
     path: HEX_PATH,
     rules: `${HEX_PATH}/rules`,

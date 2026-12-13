@@ -81,7 +81,7 @@ export const modeName = (m: GameState['mode']) => MODES.find((x) => x.id === m)?
 
 export function createGame(opts: { id: string; players: NewPlayer[]; settings: GameSettings; rng: Rng; now?: number }): GameState {
   const { id, players, settings, rng } = opts;
-  if (players.length < 3 || players.length > 4) fail('INVALID', 'Hex Settlers is played by 3–4 players');
+  if (players.length < 3 || players.length > 4) fail('INVALID', 'Catan is played by 3–4 players');
   const map = generateScenario(settings.mode, players.length, settings.tokenMethod, rng);
   const sc = map.scenario;
   let cards: DevCard[] = [

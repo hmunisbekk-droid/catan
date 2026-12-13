@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RESOURCES, WONDERS, WONDER_LEVELS, type DevCard, type GameView, type Hand, type WonderId } from '@hex/engine';
 import { useStore } from '../store';
+import { DevelopmentCards, cardArt } from './DevelopmentCards';
 import { COST_LIST } from '../ui';
 import { tNow, useT } from '../i18n';
 import { Icon, ResIcon, tileUrl } from '../art';
@@ -127,15 +128,6 @@ export function HandBar({
     { tool: 'city', label: t.hand.pieces.city, cost: COST_LIST.city, ok: left.cities > 0 && !!legal?.cities.length },
   ];
 
-  const devCounts = new Map<DevCard, { total: number; playable: number }>();
-  for (const d of me.devCards ?? []) {
-    const e = devCounts.get(d.type) ?? { total: 0, playable: 0 };
-    e.total++;
-    if (d.boughtOnTurn < g.turn.number) e.playable++;
-    devCounts.set(d.type, e);
-  }
-  const canPlayDev = myTurn && !g.turn.devPlayed && (g.phase === 'roll' || g.phase === 'main') && !g.turn.freeRoads;
-
   function playDev(card: DevCard) {
     if (card === 'yearOfPlenty' || card === 'monopoly') {
       window.dispatchEvent(new CustomEvent('hex:dev', { detail: card }));
@@ -159,22 +151,7 @@ export function HandBar({
         ))}
       </div>
 
-      <div className="devcards" aria-label={t.hand.devCards}>
-        {[...devCounts.entries()].map(([type, c]) => (
-          <div key={type} className="devcard">
-            <div className="devname">
-              {t.dev[type]} ×{c.total}
-            </div>
-            {type === 'vp' ? (
-              <small className="muted">{t.hand.countsAuto}</small>
-            ) : (
-              <button disabled={!canPlayDev || c.playable === 0} onClick={() => playDev(type)} title={c.playable === 0 ? t.hand.boughtThisTurn : ''}>
-                {c.playable === 0 ? t.hand.nextTurn : t.hand.play}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <DevelopmentCards game={g} play={playDev} />
 
       <div className={seas ? 'build sailing' : 'build'} aria-label={t.hand.build}>
         {build.map((b) => (
@@ -191,7 +168,7 @@ export function HandBar({
           </button>
         ))}
         <button className="build-btn" aria-label={t.hand.buyDev(g.devDeckCount)} disabled={!main || !g.devDeckCount || !afford(hand, COST_LIST.devCard)} onClick={() => act({ type: 'buyDevCard' })}>
-          <span><Icon name="dev" size={22} className="build-icon" /> {t.hand.devCard(g.devDeckCount)}</span>
+          <span><img src={cardArt("back")} alt="" className="build-icon card-back" /> {t.hand.devCard(g.devDeckCount)}</span>
           <Cost cost={COST_LIST.devCard} />
         </button>
         {seas && (

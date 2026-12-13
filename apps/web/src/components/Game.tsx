@@ -81,18 +81,18 @@ export function Game({ onExit }: { onExit: () => void }) {
   const waitingOnMe = !!me && (myTurn || g.pendingDiscards[me] !== undefined || g.pendingGold[me] !== undefined) && g.phase !== 'ended';
   const prevWaiting = useRef(false);
   useEffect(() => {
-    document.title = waitingOnMe ? `● ${t.game.yourTurnTitle} — Hex Settlers · Nastolki.uz` : 'Hex Settlers · Nastolki.uz';
+    document.title = waitingOnMe ? `● ${t.game.yourTurnTitle} — Catan · Nastolki.uz` : 'Catan · Nastolki.uz';
     if (waitingOnMe && !prevWaiting.current && soundOn) setTimeout(() => play('turn'), 300);
     prevWaiting.current = waitingOnMe;
     return () => {
-      document.title = 'Hex Settlers · Nastolki.uz';
+      document.title = 'Catan · Nastolki.uz';
     };
   }, [waitingOnMe, soundOn, t]);
 
   // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest('input, textarea, select')) return;
       const k = e.key.toLowerCase();
       if (k === 'escape') {
         setTool(null);
@@ -175,7 +175,7 @@ export function Game({ onExit }: { onExit: () => void }) {
       <header className="topbar">
         <div className="table-title">
           <Icon name="ship" size={46} />
-          <strong className="brand">Hex Settlers</strong>
+          <strong className="brand">Catan</strong>
           <span className="muted small hide-mobile">
             {t.game.info(modeName, g.vpTarget, room?.code ?? '')}
           </span>

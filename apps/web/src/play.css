@@ -1,0 +1,148 @@
+/* Choose a scenario and start a room */
+.setup-page { gap: 22px; }
+.play-title, .room-actions button { display: flex; align-items: center; }
+.play-title { justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
+.play-title h1 { font-size: clamp(40px,5vw,62px); margin: 0; line-height: 1; letter-spacing: -.04em; }
+.play-title a { text-decoration: none; font-weight: 600; }
+.play-title a:hover { text-decoration: underline; }
+.play-layout { display: grid; grid-template-columns: minmax(0,1.9fr) minmax(310px,1fr); gap: 24px; }
+.room-controls {
+  background: linear-gradient(155deg,#192f48,#0f1e32); border: 1px solid #ffffff24;
+  border-radius: 20px; padding: clamp(18px,2vw,30px); display: flex; flex-direction: column;
+}
+.room-controls input { height: 48px; font-size: 16px; }
+.room-actions { display: grid; gap: 11px; margin: 6px 0 22px; }
+.room-actions button { min-height: 50px; }
+.room-controls button:disabled { opacity: .66; }
+.room-actions svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.code-form { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--line); }
+.code-form button { width: 100%; }
+.code-form input:not(:placeholder-shown) { letter-spacing: .18em; font-weight: bold; }
+.setup-page .home-card h2 { font-size: 24px; }
+.setup-page .home-card > p { margin: 4px 0 0; font-size: 15px; }
+
+.mode-picker { min-width: 0; display: flex; flex-direction: column; }
+.mode-feature { isolation: isolate; position: relative; overflow: hidden; border-radius: 20px; border: 1px solid #e3b35577; padding: 30px; display: flex; align-items: end; min-height: 265px; flex: 1; }
+.mode-feature img, .mode-feature::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; object-fit: cover; }
+.mode-feature::after { content: ''; background: linear-gradient(0deg,#04101bf5,transparent 87%),linear-gradient(90deg,#05121da6,transparent 85%); }
+.mode-feature h2 { margin: 10px 0 7px; font-size: clamp(30px,3vw,43px); line-height: 1.07; letter-spacing: -.03em; text-shadow: 0 1px 6px #0005; }
+.mode-feature p { font-size: 16px; margin: 0; color: #f1f5fa; line-height: 1.45; max-width: 55ch; }
+.mode-target { display: inline-block; border-radius: 7px; padding: 5px 9px; font-size: 13px; font-weight: 750; color: #241c0c; background: var(--gold); }
+.mode-picker h3 { font: 650 16px system-ui,sans-serif; margin: 20px 0 12px; }
+.mode-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
+.mode-grid button[data-mode] {
+  isolation: isolate; position: relative; overflow: hidden; min-height: 93px; display: flex; align-items: end; text-align: left;
+  background: #12263a; color: white; border: 1px solid #ffffff38; border-radius: 12px; font-size: 13px; font-weight: 650;
+  padding: 22px 10px 10px; line-height: 1.2; text-shadow: 0 1px 3px #000; overflow-wrap: anywhere;
+}
+.mode-grid button img,.mode-grid button::before { position: absolute; inset: 0; object-fit: cover; height: 100%; width: 100%; z-index: -2; }
+.mode-grid button::before { content: ''; background: linear-gradient(transparent 10%,#020a14eb); z-index: -1; }
+.mode-grid button[data-mode][aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.mode-grid button[aria-pressed=true]::after { content: '✓'; position: absolute; top: 6px; right: 6px; background: var(--gold); color: #0b1721; text-shadow: none; width: 20px; line-height: 20px; text-align: center; border-radius: 50%; }
+.mode-picker.compact { margin: 16px 0 22px; }
+.compact .mode-feature { min-height: 175px; padding: 18px; border-radius: 12px; }
+.compact .mode-feature h2 { font-size: 26px; }
+.compact .mode-feature p { font-size: 14px; }
+.compact .mode-grid button { padding: 24px 6px 8px; min-height: 78px; font-size: 12px; }
+@media (max-width: 920px) {
+  .play-layout { grid-template-columns: minmax(0,1fr); }
+  .setup-page { max-width: 740px; }
+  .room-actions { grid-template-columns: repeat(3,1fr); }
+  .code-form { display: flex; align-items: end; gap: 8px; }
+  .code-form .field { margin: 0; min-width: 0; flex: 1; }
+  .code-form button { width: auto; max-width: 52%; min-height: 48px; }
+}
+@media (max-width: 600px) {
+  .setup-page { padding-top: 12px; gap: 14px; }
+  .play-title { padding-top: 12px; }
+  .play-title a { font-size: 14px; }
+  .play-layout { gap: 14px; }
+  .mode-feature { padding: 16px; min-height: 198px; border-radius: 14px; }
+  .mode-feature p { font-size: 14px; }
+  .mode-picker h3 { margin: 12px 0 4px; font-size: 14px; }
+  .mode-grid { grid-template-columns: repeat(5, calc((100% - 18px) / 3)); grid-template-rows: auto auto; grid-auto-flow: column; overflow-x: auto; padding: 4px; gap: 9px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .mode-grid button[data-mode] { min-height: 72px; padding: 24px 6px 7px; font-size: 12px; scroll-snap-align: center; }
+  .room-actions { grid-template-columns: 1fr 1fr; gap: 9px; margin: 0 0 16px; }
+  .room-actions .primary { grid-column: span 2; }
+  .setup-page .room-controls button { font-size: 14px; padding: 8px; gap: 6px; line-height: 1.25; min-height: 44px; }
+  .room-actions button:not(.primary) svg { display: none; }
+  .code-form { padding-top: 14px; }
+  .code-form input { height: 44px; }
+}
+
+/* Development cards */
+.game .handbar button.deck {
+  position: relative; color: #f8e6bf; background: none; padding: 0; flex: 0 0 85px; border: 0;
+  display: grid; justify-items: center; gap: 3px; font-size: 11px; line-height: 1.2; font-weight: 600;
+}
+.deck-fan { height: 60px; display: grid; place-items: center; }
+.deck-fan img,.played-card,.logged-card,.game .build .card-back {
+  object-fit: cover; border: 1px solid #edbe73; border-radius: 5px; box-shadow: 0 2px 4px #0006;
+}
+.deck-fan img { grid-area: 1 / 1; width: 45px; height: 59px; transform-origin: center bottom; }
+.deck-fan img:first-child:not(:last-child) { transform: rotate(-17deg); }
+.deck-fan img:last-child:not(:first-child) { transform: rotate(16deg); }
+.deck b { position: absolute; top: -2px; right: 9px; background: #ffcf73; color: #201907; border-radius: 20px; min-width: 20px; line-height: 20px; font-size: 13px; }
+.game .build .card-back { width: 17px; height: 22px; margin-right: 4px; vertical-align: middle; border-radius: 3px; }
+.game .build:not(.sailing,.scenario-actions) .card-back { width: 28px; height: 38px; }
+.fly-card.dev { background: #132235 url(/cards/back.webp) center/cover; }
+.played-card { width: 54px; height: 68px; display: block; }
+.logged-card { width: 20px; height: 25px; border-radius: 3px; }
+.deck-dialog {
+  width: min(1020px,94vw); padding: 0; color: var(--ink); background: var(--panel); border: 1px solid #576c81;
+  border-radius: 18px; box-shadow: 0 12px 60px #0009; max-height: 85dvh;
+}
+.deck-dialog::backdrop { background: #020b15bb; backdrop-filter: blur(4px); }
+.deck-dialog > div { padding: 22px; }
+.deck-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.deck-dialog h2 { margin: 0; }
+.deck-dialog p { color: #c9d6e6; }
+.card-gallery { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; }
+.card-gallery article { position: relative; background: #081725; display: flex; flex-direction: column; border: 1px solid #384c61; border-radius: 12px; padding: 6px; }
+.card-gallery article.owned { border-color: var(--gold); }
+.card-gallery img { width: 100%; aspect-ratio: 1; border-radius: 8px; }
+.card-gallery strong { position: absolute; right: 10px; top: 10px; padding: 3px 7px; border-radius: 6px; background: #061522eb; }
+.card-gallery .owned strong { background: var(--gold); color: #241903; }
+.card-gallery p { flex: 1; padding: 0 6px; font-size: 14px; line-height: 1.45; }
+.card-gallery p b { color: #ffdc91; }
+.card-gallery small { padding: 6px; }
+.card-guide { list-style: none; padding: 0; }
+.card-guide li { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.card-guide img { border-radius: 7px; width: 60px; }
+@media (max-width:950px) {
+  .card-gallery { grid-template-columns: repeat(auto-fit,minmax(min(155px,100%),1fr)); }
+  .game .handbar button.deck { flex-basis: 55px; }
+  .deck > span:last-child { display: none; }
+  .deck b { right: -2px; }
+}
+@media (max-width:767px) {
+  .game .handbar .hand { flex: 1; min-width: 0; }
+  .game .handbar button.deck { flex-basis: 45px; }
+  .game .rcard .rname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .deck-fan img { width: 32px; height: 45px; }
+  .game .build:not(.sailing,.scenario-actions) .card-back { width: 14px; height: 18px; }
+  .deck-dialog > div { padding: 12px; }
+  .card-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .card-gallery p { font-size: 13px; }
+}
+.mode-paging { display: none; }
+@media (max-width: 600px) {
+  .mode-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .mode-heading h3 { margin: 0; }
+  .mode-paging { display: flex; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .mode-paging button { padding: 0; height: 34px; width: 34px; background: #162a40; color: #ffcb6a; border: 1px solid #3b526b; font-size: 22px; line-height: 1; }
+
+}
+@media (min-width:768px) and (max-width: 950px) {
+  .game .handbar .build:not(.scenario-actions) { min-width: 0; }
+  .game .handbar .build-btn { font-size: 11px; }
+  .game .cost img { width: 12px; height: 12px; }
+  .game .turn-actions { min-width: 100px; }
+}
+
+.room-settings { display: grid; gap: 16px; }
+.room-settings fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.room-settings legend { font-weight: 600; font-size: 14px; margin-bottom: 7px; }
+.room-settings fieldset > div { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #081725; }
+.lobby .room-settings button[aria-pressed] { flex: 1; background: transparent; border: 1px solid transparent; color: #bed0e3; font-size: 13px; font-weight: 600; padding: 8px 4px; min-height: 40px; }
+.lobby .room-settings button[aria-pressed=true] { background: #253a4f; border-color: #997746; color: var(--gold); opacity: 1; }

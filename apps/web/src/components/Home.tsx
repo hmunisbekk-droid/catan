@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { MODES, type Mode } from '@hex/engine';
+import { type Mode } from '@hex/engine';
 import { api, getSession, setSession, signIn, type Session } from '../api';
 import { navigate } from '../nav';
 import { BRAND, HEX_PATH } from '../site';
 import { message, useT } from '../i18n';
 import { useStore } from '../store';
+import { ModePicker } from './ModePicker';
 import { LangSwitch } from './LangSwitch';
 
 interface PublicRoom {
@@ -35,7 +36,7 @@ export function Home() {
   const [games, setGames] = useState<FinishedGame[]>([]);
 
   useEffect(() => {
-    document.title = `Hex Settlers · ${BRAND.name}`;
+    document.title = `Catan · ${BRAND.name}`;
   }, []);
 
   useEffect(() => {
@@ -97,51 +98,43 @@ export function Home() {
         </nav>
         <LangSwitch />
       </div>
-      <header className="home-hero">
-        <h1>Hex Settlers</h1>
-        <p>{t.home.tagline}</p>
+      <header className="play-title">
+        <h1>Catan</h1>
+        <a href={`${HEX_PATH}/rules`} onClick={(e) => (e.preventDefault(), navigate(`${HEX_PATH}/rules`))}>
+          {t.home.howToPlay}
+        </a>
       </header>
-
-      <section className="card home-card">
-        <label className="field">
-          <span>{t.home.nickname}</span>
-          <input value={name} maxLength={16} placeholder={t.home.nicknameHint} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t.home.mode}</span>
-          <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-            {MODES.map((m) => (
-              <option key={m.id} value={m.id}>
-                {t.modes[m.id].name} — {m.vpTarget} {t.common.vp}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="muted small">{t.modes[mode].description}</p>
-        <div className="row gap">
-          <button className="primary" disabled={name.trim().length < 3} onClick={() => create(false)}>
-            {t.home.createPrivate}
-          </button>
-          <button disabled={name.trim().length < 3} onClick={() => create(true)}>
-            {t.home.createPublic}
-          </button>
-          <button disabled={name.trim().length < 3} onClick={quick}>
-            {t.home.quickMatch}
-          </button>
-        </div>
-        <div className="row gap join-row">
-          <input value={code} maxLength={6} placeholder={t.home.roomCode} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-          <button disabled={name.trim().length < 3 || code.length !== 6} onClick={() => join(code)}>
-            {t.home.joinCode}
-          </button>
-        </div>
-        {error && <p className="error">{error}</p>}
-        <p className="small">
-          <a href={`${HEX_PATH}/rules`} onClick={(e) => (e.preventDefault(), navigate(`${HEX_PATH}/rules`))}>
-            {t.home.howToPlay}
-          </a>
-        </p>
-      </section>
+      <div className="play-layout">
+        <ModePicker mode={mode} onChange={setMode} />
+        <section className="room-controls">
+          <label className="field">
+            <span>{t.home.nickname}</span>
+            <input value={name} maxLength={16} placeholder={t.home.nicknameHint} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <div className="room-actions">
+            <button className="primary" disabled={name.trim().length < 3} onClick={() => create(false)}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2"/></svg>
+              {t.home.createPrivate}
+            </button>
+            <button disabled={name.trim().length < 3} onClick={() => create(true)}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2"/></svg>
+              {t.home.createPublic}
+            </button>
+            <button disabled={name.trim().length < 3} onClick={quick}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M13 2 4 14h7l-1 8 10-13h-8z"/></svg>
+              {t.home.quickMatch}
+            </button>
+          </div>
+          <form className="code-form" onSubmit={e => { e.preventDefault(); void join(code); }}>
+            <label className="field">
+              <span>{t.home.roomCode}</span>
+              <input value={code} maxLength={6} placeholder={t.home.roomCode} autoComplete="off" onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            </label>
+            <button disabled={name.trim().length < 3 || code.length !== 6}>{t.home.joinCode}</button>
+          </form>
+          {error && <p role="alert" className="error">{error}</p>}
+        </section>
+      </div>
 
       <section className="card home-card">
         <h2>{t.home.publicRooms}</h2>

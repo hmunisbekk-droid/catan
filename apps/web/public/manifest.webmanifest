@@ -1,7 +1,7 @@
 {
   "name": "Nastolki.uz — board games online",
   "short_name": "Nastolki",
-  "description": "Board games online with friends. Play Hex Settlers in the browser.",
+  "description": "Board games online with friends. Play Catan in the browser.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

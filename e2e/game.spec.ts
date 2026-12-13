@@ -11,7 +11,10 @@ test('home, rules page and lobby options', async ({ browser }) => {
   await expect(page.getByText(code, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Players (1/4)' })).toBeVisible();
   // The host can switch to a scenario; the preview and rules follow.
-  await page.getByLabel('Mode').selectOption('weavers');
+  const timer = page.getByRole('button', {name: '90 s', exact: true});
+  await timer.click();
+  await expect(timer).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-mode="weavers"]').click();
   await expect(page.getByText('Set-up: 2 settlements with no resources, then a 3rd that pays resources.')).toBeVisible();
   await expect(page.locator('.preview .badge').first()).toBeVisible();
   // Start stays disabled with one player.
@@ -24,9 +27,9 @@ test('the Nastolki.uz front page lists the games and opens one', async ({ browse
   await page.goto('/');
   await expect(page).toHaveTitle(/Nastolki\.uz/);
   await expect(page.getByRole('heading', { name: 'Nastolki.uz', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Hex Settlers' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Catan' })).toBeVisible();
   await page.getByRole('link', { name: 'Play', exact: true }).click();
-  await expect(page).toHaveURL(/\/hex-settlers$/);
+  await expect(page).toHaveURL(/\/catan$/);
   await expect(page.getByPlaceholder('3–16 characters')).toBeVisible();
   // Back to the shelf.
   await page.getByRole('link', { name: /Nastolki\.uz/ }).click();
@@ -36,16 +39,16 @@ test('the Nastolki.uz front page lists the games and opens one', async ({ browse
 test('the language switcher changes the whole site and is remembered', async ({ browser }) => {
   const page = await newPlayer(browser);
   await page.goto('/');
-  await page.getByRole('button', { name: 'UZ' }).click();
+  await page.getByRole('button', { name: 'UZ', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Oʻyinlar', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'uz');
   await page.getByRole('link', { name: 'Oʻynash', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Yopiq xona ochish' })).toBeVisible();
   // Russian, kept after a reload.
-  await page.getByRole('button', { name: 'RU' }).click();
+  await page.getByRole('button', { name: 'RU', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Создать закрытую комнату' })).toBeVisible();
-  await page.getByRole('button', { name: 'EN' }).click();
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Create private room' })).toBeVisible();
 });
 

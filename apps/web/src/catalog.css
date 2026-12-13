@@ -22,7 +22,7 @@ body:has(.portal, .setup-page) {
 :is(.portal, .setup-page) .lang-switch button.selected { outline: none; background: var(--gold); color: #162332; }
 :is(.portal, .setup-page) :focus-visible { outline: 3px solid #fff !important; outline-offset: 1px; }
 .portal h2 { margin: 32px 0 20px; font-size: 34px; letter-spacing: -.8px; }
-.game-card, .soon, .setup-page .home-hero {
+.game-card, .soon {
   position: relative; isolation: isolate; overflow: hidden; background: #0b1c2d;
   border: 1px solid #deb36a80; border-radius: 22px; box-shadow: 0 16px 36px #0003;
 }
@@ -37,12 +37,12 @@ body:has(.portal, .setup-page) {
 .game-copy p, .soon p { margin: 0; line-height: 1.6; font-size: 17px; color: #d3dfeb; }
 .game-copy p { max-width: 390px; }
 .game-links { gap: 14px; margin-top: 34px; }
-.game-links a, .setup-page .home-card button {
+.game-links a, .setup-page :is(.home-card,.room-controls) button {
   justify-content: center; gap: 10px; border-radius: 11px; background: #14263bd9; border: 1px solid #ffffff59;
   color: #fff8ec; text-decoration: none; font-weight: 650; padding: 12px 18px; box-shadow: none; pointer-events: auto;
 }
 .game-links a { min-height: 54px; min-width: 35%; font-size: 17px; }
-.game-links a:first-child, .setup-page .home-card button.primary {
+.game-links a:first-child, .setup-page :is(.home-card,.room-controls) button.primary {
   background: linear-gradient(#ffcf70,#ffb43c); border-color: #ffd689; color: #201b14;
   box-shadow: 0 3px #ac651c, 0 6px 18px #0003; text-shadow: none;
 }
@@ -53,18 +53,14 @@ body:has(.portal, .setup-page) {
 .soon img { width: 29%; margin: -16px 3% -16px 16px; filter: drop-shadow(0 10px 7px #0005); }
 .portal footer { text-align: center; color: #91a4b8; font-size: 14px; padding: 36px 0; }
 
-.setup-page { max-width: 760px; --muted: #bfcedd; --line: #ffffff29; }
+.setup-page { max-width: 1190px; --muted: #bfcedd; --line: #ffffff29; }
 .setup-page .topline { align-items: center; margin: 0; }
 .setup-page .crumbs { align-self: center; }
-.setup-page .home-hero { text-align: left; padding: 32px; background: linear-gradient(90deg,#081827 2%,#081827de 35%,transparent 90%),url(/settlers.webp) right 43% / cover; }
-.setup-page .home-hero h1 { margin: 0; letter-spacing: -.04em; font-size: 44px; }
-.setup-page .home-hero p { margin: 6px 0 0; color: white; max-width: 52%; }
 .setup-page .home-card { background: #122338; max-width: none; border: 1px solid #ffffff24; padding: 24px; border-radius: 18px; box-shadow: 0 12px 30px #0002; }
 .setup-page .field { gap: 7px; margin-bottom: 16px; }
 .setup-page .field span { color: #f6f1e7; font-weight: 600; font-size: 15px; }
 .setup-page :is(input, select) { color-scheme: dark; color: white; background: #091929; border: 1px solid #40556a; box-shadow: none; padding: 12px; min-width: 0; }
 .setup-page input::placeholder { color: #92a7ba; }
-.setup-page .join-row { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
 .setup-page .home-card > .row > * { flex: 1 auto; }
 .setup-page .home-card > p:last-child { margin-bottom: 0; }
 .setup-page a { color: var(--gold); }
@@ -101,7 +97,5 @@ body:has(.portal, .setup-page) {
   .soon h3 { font-size: 21px; }
   .soon p { font-size: 13px; }
   .soon img { margin: 0 -2% 0 10px; width: 32%; }
-  .setup-page .home-card, .setup-page .home-hero { padding: 18px; }
-  .setup-page .home-hero h1 { font-size: 34px; }
-  .setup-page .home-hero p { font-size: 14px; max-width: 70%; }
+  .setup-page .home-card { padding: 18px; }
 }

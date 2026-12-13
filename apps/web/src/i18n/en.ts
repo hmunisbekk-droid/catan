@@ -335,8 +335,8 @@ export const en = {
   wonders: Object.fromEntries(Object.entries(WONDERS).map(([id, w]) => [id, { name: w.name, requirement: w.requirement }])) as Record<WonderId, { name: string; requirement: string }>,
 
   rules: {
-    back: '← Hex Settlers',
-    title: 'How to play Hex Settlers',
+    back: '← Catan',
+    title: 'How to play Catan',
     goal: 'Goal',
     goalText:
       'Be the first to reach the victory-point target **on your own turn**: 10 VP in Classic, 13 VP in High Seas. Settlements are worth 1 VP, cities 2 VP. Longest Road / Route and Largest Army are worth 2 VP each, and hidden Victory Point cards 1 VP each (they count automatically).',
@@ -361,13 +361,14 @@ export const en = {
       '**Build** roads, settlements, cities, buy development cards. Then end your turn.',
     ],
     devTitle: 'Development cards',
-    devList: [
-      '**Knight** — move the robber and steal. 3+ knights and the most played earns Largest Army.',
-      '**Road Building** — place 2 free roads (or ships).',
-      '**Year of Plenty** — take any 2 resources from the bank.',
-      '**Monopoly** — name a resource; everyone gives you all of it.',
-      '**Victory Point** — hidden 1 VP.',
-    ],
+    armShip: '**Knight** — convert your first unarmed ship into a warship.',
+    devList: {
+      knight: '**Knight** — move the robber and steal. 3+ knights and the most played earns Largest Army.',
+      roadBuilding: '**Road Building** — place 2 free roads (or ships).',
+      yearOfPlenty: '**Year of Plenty** — take any 2 resources from the bank.',
+      monopoly: '**Monopoly** — name a resource; everyone gives you all of it.',
+      vp: '**Victory Point** — hidden 1 VP.',
+    },
     devNote: 'One development card per turn, any time in your turn (even before rolling) — but not on the turn you bought it.',
     seasTitle: 'High Seas',
     seasList: [
@@ -473,7 +474,7 @@ export const en = {
     choose2: 'Choose 2 resources',
     chooseWho: 'Choose who to trade with',
     claimFirst: 'Claim a wonder first',
-    players34: 'Hex Settlers is played by 3–4 players',
+    players34: 'Catan is played by 3–4 players',
     nameRes: 'Name a resource',
     noOffer: 'No such offer',
     notYourOffer: 'Not your offer',
