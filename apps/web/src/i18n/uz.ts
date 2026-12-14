@@ -266,7 +266,6 @@ export const uz: Dict = {
     dice: 'Zar natijalari',
     diceLabel: 'Zarlar taqsimoti',
     playAgain: 'Yana oʻynash',
-    hostCanRestart: 'Xona egasi bu xonada yangi oʻyin boshlashi mumkin.',
   },
 
   vote: {

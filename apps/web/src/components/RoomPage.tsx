@@ -24,7 +24,11 @@ export function RoomPage({ code, spectate }: { code: string; spectate: boolean }
     if (!session) return;
     join(code, spectate);
     return () => {
-      useStore.getState().socket?.disconnect();
+      // Going elsewhere from a lobby gives the seat up at once (an empty lobby disappears).
+      // Closing the tab is handled by the server after a short wait, so a reload keeps the seat.
+      const { room, leave } = useStore.getState();
+      if (room?.status === 'lobby') leave();
+      else useStore.getState().socket?.disconnect();
     };
   }, [session, code, spectate, join]);
 

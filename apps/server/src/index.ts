@@ -18,6 +18,7 @@ import {
   leaveRoom,
   load,
   prune,
+  tidyLobby,
   ready,
   saveFinal,
   markConnected,
@@ -232,7 +233,12 @@ io.on('connection', (socket: Socket) => {
     if (!room) return;
     socket.leave(room.code);
     c.room = null;
-    leaveRoom(room, user.id);
+    if (leaveRoom(room, user.id)) {
+      // The last person left: the lobby is gone. Anyone still watching is told.
+      io.to(room.code).emit('room:closed');
+      save();
+      return;
+    }
     setConnected(room, user.id, false);
     save();
     broadcast(room);
@@ -309,9 +315,11 @@ io.on('connection', (socket: Socket) => {
     broadcast(c.room!);
   });
 
+  // Any player at the table may bring everyone back to the lobby for another match.
   socket.on('room:playAgain', () => {
     const room = c.room;
-    if (!room || room.status !== 'finished' || !hostOnly()) return;
+    if (!room || room.status !== 'finished') return;
+    if (c.spectator || !room.seats.some((s) => s.id === user.id)) return err('INVALID', 'Only players can start a new match');
     room.status = 'lobby';
     room.game = null;
     for (const s of room.seats) s.ready = !!s.bot;
@@ -373,6 +381,16 @@ io.on('connection', (socket: Socket) => {
 setInterval(() => {
   for (const room of rooms.values()) {
     try {
+      const tidied = tidyLobby(room);
+      if (tidied === 'removed') {
+        io.to(room.code).emit('room:closed');
+        save();
+        continue;
+      }
+      if (tidied === 'changed') {
+        save();
+        broadcast(room);
+      }
       if (room.status !== 'playing') continue;
       const voted = settleVote(room);
       if (voted) save();

@@ -5,11 +5,12 @@ import { PLAYER_COLOR } from '../ui';
 import { useT } from '../i18n';
 
 export function Results({ game: g, onExit }: { game: GameView; onExit: () => void }) {
-  const { room, emit } = useStore();
+  const { emit } = useStore();
   const t = useT();
   const rs = t.results;
   const winner = g.players.find((p) => p.id === g.winner);
-  const isHost = room?.hostId === g.me;
+  // Any player (not a spectator) may start the next match for the whole table.
+  const isPlayer = g.players.some((p) => p.id === g.me);
   const maxDice = Math.max(1, ...g.stats.dice);
   const rows = [...g.players].sort((a, b) => (b.vp ?? 0) - (a.vp ?? 0));
   return (
@@ -60,12 +61,10 @@ export function Results({ game: g, onExit }: { game: GameView; onExit: () => voi
           ))}
         </div>
         <div className="row gap">
-          {isHost ? (
+          {isPlayer && (
             <button className="primary" onClick={() => emit('room:playAgain')}>
               {rs.playAgain}
             </button>
-          ) : (
-            <span className="muted small">{rs.hostCanRestart}</span>
           )}
           <button onClick={onExit}>{t.common.leave}</button>
         </div>

@@ -171,6 +171,20 @@ test('players vote to wait for, then end the game without, a disconnected player
   for (const p of [host, bobby]) {
     await expect(p.getByRole('dialog', { name: 'Results' })).toContainText('Game ended by vote — no winner');
   }
+
+  // Any player, not only the host, can bring the table back for another match.
+  await bobby.getByRole('dialog', { name: 'Results' }).getByRole('button', { name: 'Play again' }).click();
+  for (const p of [host, bobby]) await expect(p.getByRole('button', { name: "I'm ready" })).toBeVisible();
+});
+
+test('a lobby disappears when its last player leaves', async ({ browser }) => {
+  const host = await newPlayer(browser);
+  const code = await createRoom(host, 'Lonely');
+  await expect(host.getByRole('heading', { name: 'Players (1/4)' })).toBeVisible();
+  expect((await host.request.get(`/api/rooms/${code}`)).status()).toBe(200);
+  await host.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(host).not.toHaveURL(/\/room\//);
+  await expect.poll(async () => (await host.request.get(`/api/rooms/${code}`)).status()).toBe(404);
 });
 
 test('one person fills the room with bots and plays with them', async ({ browser }) => {

@@ -269,7 +269,6 @@ export const en = {
     dice: 'Dice rolls',
     diceLabel: 'Dice distribution',
     playAgain: 'Play again',
-    hostCanRestart: 'The host can start another game in this room.',
   },
 
   vote: {

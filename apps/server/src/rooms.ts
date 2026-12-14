@@ -400,10 +400,38 @@ export function markConnected(room: Room, seat: Seat, connected: boolean, now = 
   return true;
 }
 
-export function leaveRoom(room: Room, userId: string) {
-  if (room.status !== 'lobby') return;
+/** True while at least one person (not a bot) sits at the table. */
+const hasPeople = (room: Room) => room.seats.some((s) => !s.bot);
+
+/** Takes a player out of a lobby. Returns true when nobody is left, so the room was removed. */
+export function leaveRoom(room: Room, userId: string): boolean {
+  if (room.status !== 'lobby') return false;
   room.seats = room.seats.filter((s) => s.id !== userId);
-  if (room.hostId === userId && room.seats.length) room.hostId = room.seats[0].id;
+  const people = room.seats.filter((s) => !s.bot);
+  if (room.hostId === userId && people.length) room.hostId = people[0].id;
+  if (hasPeople(room)) return false;
+  rooms.delete(room.code);
+  return true;
+}
+
+/** How long a lobby keeps the seat of someone who closed the page, so a reload or a short
+ *  network drop does not throw them out. */
+export const LOBBY_SEAT_MS = Number(process.env.LOBBY_SEAT_MS ?? 90_000);
+
+/** In a lobby, people who have been gone longer than LOBBY_SEAT_MS lose their seat, and a
+ *  lobby nobody is left in is removed. Returns 'removed', 'changed' or null. */
+export function tidyLobby(room: Room, now = Date.now()): 'removed' | 'changed' | null {
+  if (room.status !== 'lobby') return null;
+  // A new room is empty until its creator's page connects: give it time to.
+  if (!hasPeople(room) && now - room.createdAt < LOBBY_SEAT_MS) return null;
+  const gone = room.seats.filter((s) => !s.bot && !s.connected && now - (s.disconnectedAt ?? now) >= LOBBY_SEAT_MS);
+  if (!gone.length && hasPeople(room)) return null;
+  for (const s of gone) if (leaveRoom(room, s.id)) return 'removed';
+  if (!hasPeople(room)) {
+    rooms.delete(room.code);
+    return 'removed';
+  }
+  return 'changed';
 }
 
 export function startGame(room: Room) {

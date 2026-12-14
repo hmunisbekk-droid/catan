@@ -273,7 +273,6 @@ export const ru: Dict = {
     dice: 'Броски кубиков',
     diceLabel: 'Распределение бросков',
     playAgain: 'Играть снова',
-    hostCanRestart: 'Хозяин комнаты может начать новую игру.',
   },
 
   vote: {
