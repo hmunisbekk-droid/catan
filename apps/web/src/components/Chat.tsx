@@ -200,7 +200,7 @@ export function SidePanel({ game, onClose, onTab }: { game: GameView; onClose: (
   const t = useT();
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [game.log.length, tab]);
+  }, [game.log.at(-1)?.n, tab]);
   return (
     <div className="side-inner">
       <div className="tabs">

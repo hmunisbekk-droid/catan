@@ -48,7 +48,11 @@ app.use('/api', (req, _res, next) => {
   ready().then(() => next(), next);
 });
 const http = createServer(app);
-const io = new Server(http, { cors: { origin: true } });
+const io = new Server(http, {
+  cors: { origin: true },
+  // Every move sends the whole game view to every player; compressed it is several times smaller.
+  perMessageDeflate: { threshold: 1024 },
+});
 
 const auth = (req: express.Request) => userFromToken(req.headers.authorization?.replace(/^Bearer /, ''));
 

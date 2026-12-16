@@ -34,8 +34,11 @@ export const player = (s: GameState, id: string): PlayerState =>
 
 const name = (s: GameState, id: string) => player(s, id).name;
 
+/** The number of the next log line. Not the log's length: old lines may have been dropped. */
+export const nextLogN = (s: GameState) => (s.log.at(-1)?.n ?? -1) + 1;
+
 function log(s: GameState, text: string, priv?: Record<string, string> | null, fx?: LogFx) {
-  s.log.push({ n: s.log.length, text, ...(priv ? { private: priv } : {}), ...(fx ? { fx } : {}) });
+  s.log.push({ n: nextLogN(s), text, ...(priv ? { private: priv } : {}), ...(fx ? { fx } : {}) });
 }
 
 /** Only the resources actually in a hand, for compact event data. */
@@ -586,7 +589,7 @@ function distribute(s: GameState, owed: Record<string, Hand>) {
     }
   }
   for (const [pid, h] of Object.entries(gains)) log(s, `${name(s, pid)} receives ${fmtHand(h)}.`, null, { k: 'gain', pid, hand: nonZero(h) });
-  s.lastProduction = { n: s.log.length, gains };
+  s.lastProduction = { n: nextLogN(s), gains };
 }
 
 function produce(s: GameState, roll: number) {

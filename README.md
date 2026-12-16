@@ -111,7 +111,9 @@ uncomment the disk and `DATA_DIR` lines in `render.yaml`.
 **Keeping games on the free plan.** Create a free Redis database at
 [upstash.com](https://upstash.com) and put its REST URL and token into the
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` environment variables on Render. The
-server then saves all rooms there (at most every 2 seconds) and loads them when it starts.
+server then saves the rooms that changed there, compressed, at most every 10 seconds, and
+loads them when it starts. Render's free bandwidth (5 GB a month) also counts this traffic.
+A game nobody is connected to is paused.
 Guest logins are signed with `SESSION_SECRET`, so they need no storage. During an update the
 new server waits for the old one's last save before it takes the games over, so no move is
 lost. Rooms nobody has used for 3 days are forgotten.

@@ -126,6 +126,9 @@ function legalPositions(s: GameState, pid: string): LegalMoves {
   return out;
 }
 
+/** Log lines sent to players: enough to read back, without growing every update forever. */
+export const VIEW_LOG_LINES = 300;
+
 /**
  * What one viewer may see. Opponents' hands and dev cards become counts; the
  * deck order is never sent; private log lines are replaced per viewer.
@@ -144,7 +147,7 @@ export function viewFor(s: GameState, viewer: string | null): GameView {
     me: viewer,
     legal: viewer ? legalMoves(s, viewer) : null,
     tradeOffers: structuredClone(tradeOffers),
-    log: log.map((l) => ({
+    log: log.slice(-VIEW_LOG_LINES).map((l) => ({
       n: l.n,
       text: (viewer && l.private?.[viewer]) || l.text,
       ...(l.fx ? { fx: fxFor(l.fx, viewer) } : {}),

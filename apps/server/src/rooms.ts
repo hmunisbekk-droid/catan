@@ -1,7 +1,7 @@
-import { createHmac, randomBytes, randomUUID, timingSafeEqual, webcrypto } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual, webcrypto } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { readRemote, remote, writeRemote } from './store';
+import { readRemote, readStoppedAt, remote, writeRemote } from './store';
 import { fileURLToPath } from 'node:url';
 import {
   COLORS,
@@ -17,6 +17,7 @@ import {
   victoryPoints,
   waitingOn,
   type Action,
+  nextLogN,
   type Color,
   type GameSettings,
   type GameState,
@@ -98,6 +99,13 @@ const DATA_FILE = join(DATA_DIR, 'state.json');
 export const users = new Map<string, User>(); // token -> user
 export const rooms = new Map<string, Room>();
 
+/** Only the newest log lines are kept, so a game can't grow without end. */
+const LOG_LINES = 1000;
+function trimLog(room: Room) {
+  const g = room.game;
+  if (g && g.log.length > LOG_LINES) room.game = { ...g, log: g.log.slice(-LOG_LINES) };
+}
+
 /** Put saved rooms into memory. A room already in memory is updated in place, because open
  *  connections hold on to the room object. */
 function adopt(saved: Room[]) {
@@ -109,7 +117,12 @@ function adopt(saved: Room[]) {
       s.holdUntil = null;
     }
     r.vote = null;
-    if (r.game) migrate(r.game);
+    if (r.game) {
+      migrate(r.game);
+      trimLog(r);
+    }
+    // No one is here yet: the turn clock starts again when somebody is.
+    r.waitSince = Date.now();
     const here = rooms.get(r.code);
     if (here) Object.assign(here, r);
     else rooms.set(r.code, r);
@@ -137,10 +150,14 @@ export async function load(changed?: (codes: string[]) => void) {
   try {
     const saved = await readRemote<Room>();
     adopt(saved?.rooms ?? []);
+    written = new Map((saved?.rooms ?? []).map((r) => [r.code, '']));
     console.log(`Loaded ${rooms.size} rooms from the database.`);
     // Nothing saved yet, or the last server shut down cleanly (sleep, earlier update): ours.
-    if (!saved || saved.stoppedAt !== null) owner = true;
-    else waitForTakeover();
+    if (!saved || saved.stoppedAt !== null) {
+      owner = true;
+      // Tell the database that a server is running again, so the next one waits for it.
+      if (saved) save();
+    } else waitForTakeover();
   } catch (e) {
     // Better to start with no saved games than not at all; saving stays off so nothing
     // saved is overwritten, until the database answers.
@@ -155,10 +172,16 @@ function waitForTakeover(limitMs = 120_000) {
     const until = Date.now() + limitMs;
     while (Date.now() < until) {
       try {
-        const saved = await readRemote<Room>();
-        if (!saved || (saved.stoppedAt !== null && saved.stoppedAt >= STARTED_AT - 1000)) {
+        // Ask only whether the old server has stopped; fetch the games once it has.
+        const stoppedAt = await readStoppedAt();
+        const waiting = stoppedAt === null || (stoppedAt !== undefined && stoppedAt < STARTED_AT - 1000);
+        const saved = waiting ? undefined : await readRemote<Room>();
+        if (saved === null || (saved && saved.stoppedAt !== null && saved.stoppedAt >= STARTED_AT - 1000)) {
           const codes = (saved?.rooms ?? []).map((r) => r.code);
+          // Rooms the old server closed since this one started.
+          for (const code of written.keys()) if (!codes.includes(code)) rooms.delete(code);
           adopt(saved?.rooms ?? []);
+          written = new Map(codes.map((c) => [c, '']));
           console.log(`Took over ${codes.length} rooms from the previous server.`);
           owner = true;
           onTakeover(codes);
@@ -215,6 +238,7 @@ export function prune(now = Date.now()) {
   let removed = 0;
   for (const room of rooms.values()) {
     if (room.chat.length > 200) room.chat = room.chat.slice(-200);
+    trimLog(room);
     const humans = room.seats.filter((s) => !s.bot);
     if (humans.some((s) => s.connected)) continue;
     const last = Math.max(room.createdAt, room.waitSince || 0, room.chat.at(-1)?.time ?? 0, ...humans.map((s) => s.disconnectedAt ?? 0));
@@ -230,8 +254,28 @@ export function prune(now = Date.now()) {
 let saveTimer: NodeJS.Timeout | null = null;
 let writing: Promise<void> = Promise.resolve();
 
-function snapshot(stopped: boolean) {
-  return { savedAt: Date.now(), stoppedAt: stopped ? Date.now() : null, rooms: [...rooms.values()] };
+/** What the database holds: a fingerprint of each room as last written ('' = unknown). */
+let written = new Map<string, string>();
+/** The stopped mark as last written; undefined before the first write. */
+let writtenStopped: boolean | undefined;
+let failures = 0;
+const SAVE_EVERY_MS = Number(process.env.SAVE_EVERY_MS ?? 10_000);
+
+/** Send the rooms that changed since the last write, and remove the ones that are gone. The
+ *  host and the database both count every byte, so nothing is sent twice. */
+async function writeChanges(stopped: boolean) {
+  const changed: { code: string; json: string; print: string }[] = [];
+  for (const room of rooms.values()) {
+    const json = JSON.stringify(room);
+    const print = createHash('sha256').update(json).digest('base64');
+    if (written.get(room.code) !== print) changed.push({ code: room.code, json, print });
+  }
+  const gone = [...written.keys()].filter((code) => !rooms.has(code));
+  if (!changed.length && !gone.length && writtenStopped === stopped) return;
+  await writeRemote({ savedAt: Date.now(), stoppedAt: stopped ? Date.now() : null }, changed, gone);
+  for (const c of changed) written.set(c.code, c.print);
+  for (const code of gone) written.delete(code);
+  writtenStopped = stopped;
 }
 
 function writeNow(stopped = false) {
@@ -242,21 +286,30 @@ function writeNow(stopped = false) {
     renameSync(tmp, DATA_FILE);
     return Promise.resolve();
   }
-  const state = snapshot(stopped);
   // One write at a time, in order, so an older state never lands after a newer one.
-  writing = writing.then(() => writeRemote(state)).catch((e) => console.error('Could not save games', e));
+  writing = writing
+    .then(() => writeChanges(stopped))
+    .then(
+      () => void (failures = 0),
+      (e) => {
+        failures++;
+        console.error('Could not save games', e);
+      },
+    );
   return writing;
 }
 
 /** Persist after every action so running games survive a restart. Writes are coalesced: within
- *  50 ms to a file, within 2 s to the database (to stay well inside its free allowance). */
+ *  50 ms to a file, within 10 s to the database. While the database refuses writes (its free
+ *  allowance may be used up), try less and less often, at most 10 minutes apart. */
 export function save() {
   if (saveTimer || stopping) return;
+  const delay = remote ? Math.min(SAVE_EVERY_MS * 2 ** failures, 600_000) : 50;
   saveTimer = setTimeout(() => {
     saveTimer = null;
     if (owner) void writeNow();
     // Not ours yet: the takeover saves once it is done.
-  }, remote ? 2000 : 50);
+  }, delay);
 }
 
 /** The server is being stopped: write the final state right away and save nothing after it. */
@@ -391,8 +444,20 @@ function uniqueName(room: Room, name: string) {
 }
 
 /** Marks a seat (dis)connected. Returns false when nothing changed. */
+const someoneHere = (room: Room) => room.seats.some((s) => !s.bot && s.connected);
+
+/** The first person is back in a game everyone had left: the clocks go on where they stopped. */
+function resume(room: Room, now: number) {
+  const away = room.seats.filter((s) => !s.bot);
+  const paused = now - Math.max(...away.map((s) => s.disconnectedAt ?? 0));
+  if (!(paused > 0) || paused >= now) return; // nobody has been here yet
+  room.waitSince += paused;
+  for (const s of away) if (s.disconnectedAt !== null) s.holdUntil = holdEnds(s) + paused;
+}
+
 export function markConnected(room: Room, seat: Seat, connected: boolean, now = Date.now()) {
   if (seat.connected === connected) return false;
+  if (connected && room.status === 'playing' && !someoneHere(room)) resume(room, now);
   seat.connected = connected;
   seat.disconnectedAt = connected ? null : now;
   seat.holdUntil = null;
@@ -485,10 +550,11 @@ function touchWait(room: Room, force = false) {
 
 export const AFK_SKIP_MS = 60_000;
 
-/** When the current wait ends automatically (turn timer, or a disconnected player). */
+/** When the current wait ends automatically (turn timer, or a disconnected player). Never while
+ *  nobody is here: an abandoned game is paused, or it would play itself for days. */
 export function deadline(room: Room): number | null {
   const g = room.game;
-  if (!g || room.status !== 'playing') return null;
+  if (!g || room.status !== 'playing' || !someoneHere(room)) return null;
   const times: number[] = [];
   if (room.settings.turnTimer) times.push(room.waitSince + room.settings.turnTimer * 1000);
   for (const pid of waitingOn(g)) {
@@ -507,7 +573,7 @@ export function tick(room: Room): boolean {
   if (!auto) return false;
   try {
     room.game = applyAction(g, auto.pid, auto.action, secureRng);
-    room.game.log.push({ n: room.game.log.length, text: `⏱ Time ran out — automatic move for ${g.players.find((p) => p.id === auto.pid)?.name}.` });
+    room.game.log.push({ n: nextLogN(room.game), text: `⏱ Time ran out — automatic move for ${g.players.find((p) => p.id === auto.pid)?.name}.` });
   } catch (e) {
     console.error('auto action failed', e);
     return false;
@@ -542,7 +608,7 @@ export function voters(room: Room) {
 
 function note(room: Room, text: string) {
   const g = room.game!;
-  room.game = { ...g, version: g.version + 1, log: [...g.log, { n: g.log.length, text }] };
+  room.game = { ...g, version: g.version + 1, log: [...g.log, { n: nextLogN(g), text }] };
 }
 
 /** Records a vote. Returns an error message, or null when it counted. */
@@ -589,7 +655,7 @@ export function settleVote(room: Room, now = Date.now()): boolean {
       phase: 'ended',
       winner: null,
       version: g.version + 1,
-      log: [...g.log, { n: g.log.length, text: `🗳 The players voted to end the game after ${target.name} left. No one wins.` }],
+      log: [...g.log, { n: nextLogN(g), text: `🗳 The players voted to end the game after ${target.name} left. No one wins.` }],
     };
     afterAction(room);
     return true;
