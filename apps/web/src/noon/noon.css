@@ -201,7 +201,7 @@ body:has(.noon) {
 }
 .hn-seat img {
   width: 40px;
-  height: 44px;
+  height: 40px;
   object-fit: cover;
   border-radius: 8px;
 }
@@ -213,7 +213,7 @@ body:has(.noon) {
 }
 .hn-selected img {
   height: 118px;
-  width: 98px;
+  width: 118px;
   object-fit: cover;
   border-radius: 11px;
   border: 2px solid #e7ae60;
@@ -241,9 +241,8 @@ body:has(.noon) {
 .hn-faces img {
   display: block;
   width: 100%;
-  aspect-ratio: 0.85;
+  aspect-ratio: 1;
   object-fit: cover;
-  object-position: 50% 32%;
 }
 .noon .hn-faces button[aria-pressed='true'] {
   outline: 3px solid var(--gold);
@@ -287,7 +286,8 @@ body:has(.noon) {
 }
 .hn-players img {
   width: clamp(55px, 6vw, 86px);
-  height: 98px;
+  height: auto;
+  aspect-ratio: 1;
   border-radius: 8px;
   object-fit: cover;
 }
@@ -306,10 +306,16 @@ body:has(.noon) {
   font-size: 12px;
   color: var(--muted);
 }
+@media (min-width: 701px) {
+  .hn-players:has(article:nth-child(6)) article > div:not(.hn-gear) {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
 .hn-players:has(article:nth-child(6)) img {
-  width: 100%;
-  height: 88px;
-  object-position: 50% 35%;
+  width: min(100%, 88px);
+  margin-inline: auto;
+  flex: none;
 }
 .hn-gear {
   display: flex;
@@ -519,7 +525,6 @@ dialog .hn-guide {
   }
   .hn-players img {
     width: 50px;
-    height: 72px;
   }
   .hn-players article {
     gap: 5px;
@@ -603,7 +608,7 @@ dialog .hn-guide {
   }
   .hn-selected img {
     width: 74px;
-    height: 100px;
+    height: 74px;
   }
   .hn-faces {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -617,7 +622,7 @@ dialog .hn-guide {
   .hn-players img,
   .hn-players:has(article:nth-child(6)) img {
     width: 42px;
-    height: 60px;
+    height: 42px;
   }
   .hn-players article {
     padding: 4px;

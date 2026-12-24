@@ -12,7 +12,7 @@ const pathBase = '/high-noon';
 type Send = (type: string, data?: Record<string, unknown>) => void;
 function Portrait({ id }: { id: string }) {
   const h = Noon.hero(id);
-  return <img src={'/noon/' + h.portrait} alt={h.name} draggable={false} />;
+  return <img src={'/noon/' + h.portrait + '?v=sepia'} alt={h.name} draggable={false} />;
 }
 function Cast({ id, seats = [], choose }: { id: string; seats?: Noon.Seat[]; choose: (hero: string) => void }) {
   const { t, ability } = useNoon();
