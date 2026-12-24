@@ -6,3 +6,4 @@ export * from './rules';
 export * from './view';
 export * from './auto';
 export * from './bot';
+export * as Noon from './noon';

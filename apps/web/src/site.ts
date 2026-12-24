@@ -1,4 +1,5 @@
 // The site around the games: Nastolki.uz, a home for board games played online.
+import { copy } from './noon/words';
 import { MODES } from '@hex/engine';
 import type { Dict } from './i18n';
 import { MAFIA_WORDS } from './mafia/words';
@@ -38,5 +39,13 @@ export const GAMES: GameInfo[] = [
     },
     path: '/mafia',
     rules: '/mafia/rules',
+  },
+  {
+    id: 'high-noon', cover: '/noon/town.jpg', name: 'High Noon',
+    path: '/high-noon', rules: '/high-noon/rules',
+    text: (t) => {
+      const i = t.langName === 'English' ? 0 : t.langName === 'Русский' ? 2 : 1;
+      return { blurb: copy.intro[i], facts: [copy.seats[i], t.portal.hexFacts(0)[1], copy.castSize[i]] };
+    },
   },
 ];
