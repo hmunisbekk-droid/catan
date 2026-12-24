@@ -274,20 +274,23 @@ export function attachMafia(app: express.Express, io: Server) {
       broadcast(room);
     });
 
-    socket.on('mafia:leave', () => {
+    // The page waits for this answer before it disconnects, or the leave can be lost.
+    socket.on('mafia:leave', (done?: unknown) => {
+      const ack = () => typeof done === 'function' && done();
       const room = c.room;
-      if (!room) return;
+      if (!room) return ack();
       c.room = null;
       if (room.status === 'lobby') {
         room.seats = room.seats.filter((s) => s.id !== user.id);
         if (!room.seats.length) {
           mafiaRooms.delete(room.code);
           for (const [sid] of inRoom(room)) io.sockets.sockets.get(sid)?.emit('mafia:closed');
-          return;
+          return ack();
         }
         if (room.hostId === user.id) room.hostId = room.seats[0].id;
       } else setConnected(room, user.id);
       broadcast(room);
+      ack();
     });
 
     socket.on('mafia:ready', ({ ready }: { ready?: boolean } = {}) => {

@@ -80,8 +80,8 @@ export const useMafia = create<MafiaStore>((set, get) => ({
 
   leave() {
     const s = get().socket;
-    s?.emit('mafia:leave');
-    s?.disconnect();
+    // Disconnecting at once can drop the leave on its way, leaving the seat (and lobby) behind.
+    s?.timeout(2000).emit('mafia:leave', () => s.disconnect());
     set({ socket: null, room: null, game: null, chat: [] });
   },
 

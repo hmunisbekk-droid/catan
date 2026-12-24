@@ -152,8 +152,8 @@ export const useStore = create<Store>((set, get) => ({
 
   leave() {
     const s = get().socket;
-    s?.emit('room:leave');
-    s?.disconnect();
+    // Disconnecting at once can drop the leave on its way, leaving the seat (and lobby) behind.
+    s?.timeout(2000).emit('room:leave', () => s.disconnect());
     set({ socket: null, room: null, game: null, chat: [] });
   },
 

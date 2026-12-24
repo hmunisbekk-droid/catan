@@ -239,20 +239,23 @@ io.on('connection', (socket: Socket) => {
     broadcast(room);
   });
 
-  socket.on('room:leave', () => {
+  // The page waits for this answer before it disconnects, or the leave can be lost.
+  socket.on('room:leave', (done?: unknown) => {
+    const ack = () => typeof done === 'function' && done();
     const room = c.room;
-    if (!room) return;
+    if (!room) return ack();
     socket.leave(room.code);
     c.room = null;
     if (leaveRoom(room, user.id)) {
       // The last person left: the lobby is gone. Anyone still watching is told.
       io.to(room.code).emit('room:closed');
       save();
-      return;
+      return ack();
     }
     setConnected(room, user.id, false);
     save();
     broadcast(room);
+    ack();
   });
 
   socket.on('room:setColor', ({ color }: { color: Color }) => {
