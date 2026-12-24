@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { HighNoon } from './noon/HighNoon';
 import { Home } from './components/Home';
 import { Portal } from './components/Portal';
 import { HEX_PATH } from './site';
@@ -20,7 +21,9 @@ function App() {
   }, []);
   const route = path.replace(/^\/hex-settlers(?=\/|$)/, HEX_PATH);
   const room = path.match(/^\/room\/([A-Za-z0-9]{6})/);
-  const page = room ? (
+  const page = /^\/high-noon(?:\/|$)/.test(path) ? (
+    <HighNoon path={path} />
+  ) : room ? (
     <RoomPage code={room[1].toUpperCase()} spectate={location.search.includes('spectate')} />
   ) : route === `${HEX_PATH}/rules` || route === '/rules' ? (
     <Rules />

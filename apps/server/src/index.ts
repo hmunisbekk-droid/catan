@@ -1,3 +1,4 @@
+import { highNoon } from './noon';
 import express from 'express';
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
@@ -53,6 +54,8 @@ const io = new Server(http, {
   // Every move sends the whole game view to every player; compressed it is several times smaller.
   perMessageDeflate: { threshold: 1024 },
 });
+
+highNoon(io);
 
 const auth = (req: express.Request) => userFromToken(req.headers.authorization?.replace(/^Bearer /, ''));
 

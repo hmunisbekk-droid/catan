@@ -28,7 +28,7 @@ test('the Nastolki.uz front page lists the games and opens one', async ({ browse
   await expect(page).toHaveTitle(/Nastolki\.uz/);
   await expect(page.getByRole('heading', { name: 'Nastolki.uz', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Catan' })).toBeVisible();
-  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await page.locator('article').filter({hasText:'Catan'}).getByRole('link', { name: 'Play', exact: true }).click();
   await expect(page).toHaveURL(/\/catan$/);
   await expect(page.getByPlaceholder('3–16 characters')).toBeVisible();
   // Back to the shelf.
@@ -42,7 +42,7 @@ test('the language switcher changes the whole site and is remembered', async ({ 
   await page.getByRole('button', { name: 'UZ', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Oʻyinlar', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'uz');
-  await page.getByRole('link', { name: 'Oʻynash', exact: true }).click();
+  await page.locator('article').filter({hasText:'Catan'}).getByRole('link', { name: 'Oʻynash', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Yopiq xona ochish' })).toBeVisible();
   // Russian, kept after a reload.
   await page.getByRole('button', { name: 'RU', exact: true }).click();

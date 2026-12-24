@@ -1,0 +1,114 @@
+[
+  {
+    "id": "black-jack",
+    "name": "Black Jack",
+    "baseLife": 4,
+    "portrait": "portraits/black-jack.webp",
+    "ability": "Show the second card of your opening draw each turn. If it’s a heart or diamond, draw a third card privately."
+  },
+  {
+    "id": "jesse-jones",
+    "name": "Jesse Jones",
+    "baseLife": 4,
+    "portrait": "portraits/jesse-jones.webp",
+    "ability": "For your first draw, choose the deck or a random card from any opponent’s hand. Take the second from the deck."
+  },
+  {
+    "id": "kit-carlson",
+    "name": "Kit Carlson",
+    "baseLife": 4,
+    "portrait": "portraits/kit-carlson.webp",
+    "ability": "Look at the top three cards instead of drawing two. Keep two and put the other back on top, face down."
+  },
+  {
+    "id": "pedro-ramirez",
+    "name": "Pedro Ramirez",
+    "baseLife": 4,
+    "portrait": "portraits/pedro-ramirez.webp",
+    "ability": "You may take the top discard as your first draw. Otherwise draw from the deck. Always take the second from the deck."
+  },
+  {
+    "id": "bart-cassidy",
+    "name": "Bart Cassidy",
+    "baseLife": 4,
+    "portrait": "portraits/bart-cassidy.webp",
+    "ability": "Immediately draw one card from the deck for each life point you lose."
+  },
+  {
+    "id": "el-gringo",
+    "name": "El Gringo",
+    "baseLife": 3,
+    "portrait": "portraits/el-gringo.webp",
+    "ability": "For each life lost to another player’s card, take a random card from their hand if possible. Dynamite has no attacker."
+  },
+  {
+    "id": "suzy-lafayette",
+    "name": "Suzy Lafayette",
+    "baseLife": 4,
+    "portrait": "portraits/suzy-lafayette.webp",
+    "ability": "Whenever your hand becomes empty, immediately draw one card from the deck."
+  },
+  {
+    "id": "vulture-sam",
+    "name": "Vulture Sam",
+    "baseLife": 4,
+    "portrait": "portraits/vulture-sam.webp",
+    "ability": "Whenever someone else is eliminated, add all their hand cards and face-up cards in play to your hand."
+  },
+  {
+    "id": "calamity-janet",
+    "name": "Calamity Janet",
+    "baseLife": 4,
+    "portrait": "portraits/calamity-janet.webp",
+    "ability": "Use BANG! as Missed! or vice versa. A Missed! used to shoot counts toward your usual limit unless Volcanic lifts it."
+  },
+  {
+    "id": "slab-the-killer",
+    "name": "Slab the Killer",
+    "baseLife": 4,
+    "portrait": "portraits/slab-the-killer.webp",
+    "ability": "Each BANG! card you fire takes two Missed! effects to stop. A successful Barrel check supplies one of them."
+  },
+  {
+    "id": "willy-the-kid",
+    "name": "Willy the Kid",
+    "baseLife": 4,
+    "portrait": "portraits/willy-the-kid.webp",
+    "ability": "Play any number of BANG! cards on your turn. Your weapon’s range still applies."
+  },
+  {
+    "id": "jourdonnais",
+    "name": "Jourdonnais",
+    "baseLife": 4,
+    "portrait": "portraits/jourdonnais.webp",
+    "ability": "You always have a Barrel check. An actual Barrel gives you a second try before you need to play Missed!"
+  },
+  {
+    "id": "paul-regret",
+    "name": "Paul Regret",
+    "baseLife": 3,
+    "portrait": "portraits/paul-regret.webp",
+    "ability": "Others add 1 to their distance to you. A Mustang adds another 1, for a total increase of 2."
+  },
+  {
+    "id": "rose-doolan",
+    "name": "Rose Doolan",
+    "baseLife": 4,
+    "portrait": "portraits/rose-doolan.webp",
+    "ability": "Subtract 1 from your distance to others. A Scope doubles that reduction to 2. The minimum distance is still 1."
+  },
+  {
+    "id": "lucky-duke",
+    "name": "Lucky Duke",
+    "baseLife": 4,
+    "portrait": "portraits/lucky-duke.webp",
+    "ability": "For each “draw!” check, flip two cards. Choose which one determines the result, then discard both."
+  },
+  {
+    "id": "sid-ketchum",
+    "name": "Sid Ketchum",
+    "baseLife": 4,
+    "portrait": "portraits/sid-ketchum.webp",
+    "ability": "At any time, discard two cards from your hand to heal 1 life. Repeat as often as you can, up to your starting life."
+  }
+]
