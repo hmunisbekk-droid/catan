@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hex/engine": "*",
+    "@hex/mafia": "*",
     "express": "^4.21.0",
     "socket.io": "^4.8.0",
     "tsx": "^4.19.0"

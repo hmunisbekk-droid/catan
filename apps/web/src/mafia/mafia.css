@@ -1,0 +1,128 @@
+/* Mafia: a night-blue town by night, warm lamplight by day. Phone first. */
+body:has(.mf) { margin: 0; background: #0d1422; }
+.mf {
+  --mf-bg: #0d1422;
+  --mf-card: #16213a;
+  --mf-line: #2a3a5c;
+  --mf-ink: #eef2fb;
+  --mf-muted: #9aa8c4;
+  --mf-red: #e0504a;
+  --mf-gold: #f2c35b;
+  --mf-ok: #6fd39a;
+  color: var(--mf-ink);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 14px 40px;
+  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+.mf *, .mf *::before { box-sizing: border-box; }
+.mf h1 { font: 700 clamp(34px, 7vw, 52px)/1.05 Georgia, 'Times New Roman', serif; margin: 0; letter-spacing: -0.5px; }
+.mf h2 { font-size: 18px; margin: 0 0 10px; }
+.mf a { color: var(--mf-gold); }
+.mf button {
+  font: inherit; color: var(--mf-ink); background: #22304f; border: 1px solid var(--mf-line);
+  border-radius: 10px; padding: 9px 14px; cursor: pointer; min-height: 42px;
+}
+.mf button:hover:enabled { border-color: var(--mf-gold); }
+.mf button:disabled { opacity: 0.45; cursor: not-allowed; }
+.mf button[aria-pressed='true'], .mf button[aria-selected='true'] { background: #3a2a18; border-color: var(--mf-gold); color: #fff3d6; }
+.mf .mf-primary { background: var(--mf-red); border-color: var(--mf-red); color: #fff; font-weight: 700; }
+.mf .mf-ghost { background: transparent; }
+.mf .small { min-height: 32px; padding: 4px 10px; font-size: 14px; }
+.mf input {
+  font: inherit; color: var(--mf-ink); background: #0f1830; border: 1px solid var(--mf-line);
+  border-radius: 10px; padding: 10px 12px; width: 100%;
+}
+.mf :focus-visible { outline: 3px solid var(--mf-gold); outline-offset: 2px; }
+.mf .lang-switch button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
+.mf .lang-switch button.selected { background: var(--mf-gold); color: #162332; outline: none; }
+
+.mf-top, .mf-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.mf-top > a { text-decoration: none; }
+.mf-card { background: var(--mf-card); border: 1px solid var(--mf-line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.mf-muted { color: var(--mf-muted); }
+.mf-ok { color: var(--mf-ok); }
+.mf-warn { color: var(--mf-red); }
+.mf-error { color: #ff8a80; }
+.mf-note { color: var(--mf-muted); text-align: center; margin: 6px 0 12px; }
+.mf-field { display: grid; gap: 5px; margin-bottom: 10px; }
+.mf-field > span { color: var(--mf-muted); font-size: 14px; }
+.mf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.mf-actions > button { flex: 1 1 200px; }
+.mf-code { display: flex; gap: 8px; align-items: end; }
+.mf-code .mf-field { flex: 1; margin: 0; }
+.mf-list { list-style: none; margin: 0; padding: 0; }
+.mf-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--mf-line); }
+.mf-list li:last-child { border: 0; }
+.mf-button { display: inline-block; padding: 10px 16px; border-radius: 10px; background: #22304f; border: 1px solid var(--mf-line); text-decoration: none; }
+.mf-center { display: grid; place-content: center; }
+
+.mf-hero { display: flex; gap: 18px; align-items: center; margin: 8px 0 16px; }
+.mf-hero img { width: 140px; height: 140px; border-radius: 22px; flex: none; }
+.mf-tag { color: var(--mf-muted); margin: 6px 0 8px; font-size: 18px; }
+@media (max-width: 480px) { .mf-hero img { width: 96px; height: 96px; } }
+
+.mf-rules h1 { margin: 6px 0 10px; font-size: clamp(30px, 6vw, 42px); }
+.mf-lead { font-size: 18px; color: #d6deef; }
+.mf-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.mf-roles li { display: flex; gap: 12px; align-items: flex-start; }
+.mf-roles p { margin: 2px 0 0; color: #c8d2e6; }
+.mf-role-icon { font-size: 28px; width: 40px; text-align: center; flex: none; }
+.mf-role-icon.big { font-size: 46px; width: 60px; }
+.team-mafia b, .team-mafia .mf-rolename { color: #ff8a80; }
+.team-maniac b, .team-maniac .mf-rolename { color: #d9a6ff; }
+
+.mf-roomhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mf-roomcode { font: 700 30px ui-monospace, Menlo, monospace; letter-spacing: 3px; }
+.mf-seats, .mf-players { list-style: none; margin: 0; padding: 0; }
+.mf-seats li, .mf-players li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ffffff10; flex-wrap: wrap; }
+.mf-seats li:last-child, .mf-players li:last-child { border: 0; }
+.mf-seats li.away { opacity: 0.6; }
+.mf-avatar { width: 34px; height: 34px; border-radius: 50%; background: #2c3d63; display: grid; place-items: center; font-weight: 700; flex: none; }
+.mf-seatname { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.mf-seatname small { color: var(--mf-muted); }
+.mf-seatname em { color: var(--mf-muted); font-style: normal; }
+.mf-pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #33476f; }
+.mf-pill.dim { background: #2a2f3d; color: var(--mf-muted); }
+.mf-pill.warn { background: var(--mf-red); color: #fff; }
+.mf-deal { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+.mf-deal li { background: #1d2b48; border-radius: 999px; padding: 5px 12px; }
+.mf-deal li.team-mafia { background: #4a1f25; }
+.mf-deal li.team-maniac { background: #3a2450; }
+.mf-choice { border: 0; padding: 0; margin: 0 0 12px; }
+.mf-choice legend { color: var(--mf-muted); font-size: 14px; margin-bottom: 5px; }
+.mf-choice > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.mf-choice small { display: block; margin-top: 4px; }
+
+/* the game */
+.mf-game { transition: background 0.6s; }
+.mf-phase { display: grid; justify-items: center; }
+.mf-phase b { font-size: 18px; }
+.mf-clock { font: 700 22px ui-monospace, Menlo, monospace; color: var(--mf-gold); }
+body:has(.mf-game.phase-day), body:has(.mf-game.phase-vote) { background: #2a1f17; }
+.mf-game.phase-day, .mf-game.phase-vote { --mf-card: #3a2b1f; --mf-line: #5a4632; --mf-muted: #cdb79a; }
+.mf-game.phase-day button, .mf-game.phase-vote button { background: #4a3726; }
+.mf-me { display: flex; gap: 12px; align-items: center; }
+.mf-me p { margin: 4px 0 0; color: #c8d2e6; font-size: 14px; }
+.mf-rolename { font-size: 22px; }
+.mf-reveal { width: 100%; min-height: 64px !important; font-size: 18px; border-style: dashed !important; }
+.mf-news p { margin: 4px 0; }
+.mf-act { display: grid; gap: 10px; }
+.mf-act h2 { margin: 0; }
+.mf-targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mf-targets button { min-height: 54px; display: grid; gap: 2px; }
+.mf-teampick { color: #ff8a80; font-size: 12px; }
+.mf-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.mf-tabs button { min-height: 34px; padding: 5px 12px; }
+.mf-players li.dead { opacity: 0.5; }
+.mf-players li.dead .mf-seatname { text-decoration: line-through; }
+.mf-result { text-align: center; }
+.mf-result h2 { font-size: 22px; }
+.mf-big { font-size: 54px; margin: 0 0 8px; }
+
+.mf-messages { max-height: 260px; overflow-y: auto; display: grid; gap: 4px; align-content: start; padding: 4px 0; }
+.mf-messages p { margin: 0; overflow-wrap: anywhere; }
+.mf-messages b { color: var(--mf-gold); }
+.mf-say { display: flex; gap: 8px; margin-top: 8px; }

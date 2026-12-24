@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Home } from './components/Home';
+import { MafiaSite } from './mafia/Mafia';
 import { Portal } from './components/Portal';
 import { HEX_PATH } from './site';
 import { RoomPage } from './components/RoomPage';
@@ -20,7 +21,9 @@ function App() {
   }, []);
   const route = path.replace(/^\/hex-settlers(?=\/|$)/, HEX_PATH);
   const room = path.match(/^\/room\/([A-Za-z0-9]{6})/);
-  const page = room ? (
+  const page = /^\/mafia(?:\/|$)/.test(path) ? (
+    <MafiaSite path={path} />
+  ) : room ? (
     <RoomPage code={room[1].toUpperCase()} spectate={location.search.includes('spectate')} />
   ) : route === `${HEX_PATH}/rules` || route === '/rules' ? (
     <Rules />

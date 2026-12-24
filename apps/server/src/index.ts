@@ -38,6 +38,7 @@ import {
   type VoteChoice,
 } from './rooms';
 import { remote } from './store';
+import { attachMafia } from './mafia';
 
 
 const app = express();
@@ -134,6 +135,9 @@ app.post('/api/admin/rooms/:code/close', (req, res) => {
   save();
   res.json({ ok: true });
 });
+
+// Mafia: its own rooms and events (see mafia.ts).
+attachMafia(app, io);
 
 // Static client in production.
 const here = dirname(fileURLToPath(import.meta.url));
