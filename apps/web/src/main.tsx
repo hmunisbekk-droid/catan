@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { HighNoon } from './noon/HighNoon';
 import { Home } from './components/Home';
 import { MafiaSite } from './mafia/Mafia';
+import { StoSite } from './sto/Sto';
 import { Portal } from './components/Portal';
 import { HEX_PATH } from './site';
 import { RoomPage } from './components/RoomPage';
@@ -24,6 +25,8 @@ function App() {
   const room = path.match(/^\/room\/([A-Za-z0-9]{6})/);
   const page = /^\/mafia(?:\/|$)/.test(path) ? (
     <MafiaSite path={path} />
+  ) : /^\/101(?:\/|$)/.test(path) ? (
+    <StoSite path={path} />
   ) : /^\/high-noon(?:\/|$)/.test(path) ? (
     <HighNoon path={path} />
   ) : room ? (

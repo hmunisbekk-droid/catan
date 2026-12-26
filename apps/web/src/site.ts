@@ -3,6 +3,7 @@ import { copy } from './noon/words';
 import { MODES } from '@hex/engine';
 import type { Dict } from './i18n';
 import { MAFIA_WORDS } from './mafia/words';
+import { STO_WORDS } from './sto/words';
 
 export const BRAND = { name: 'Nastolki.uz' };
 
@@ -39,6 +40,17 @@ export const GAMES: GameInfo[] = [
     },
     path: '/mafia',
     rules: '/mafia/rules',
+  },
+  {
+    id: '101',
+    cover: '/101/cover.svg',
+    name: '101',
+    text: (t) => {
+      const w = STO_WORDS[t.langName === 'English' ? 'en' : t.langName === 'Русский' ? 'ru' : 'uz'];
+      return { blurb: w.blurb, facts: w.facts };
+    },
+    path: '/101',
+    rules: '/101/rules',
   },
   {
     id: 'high-noon', cover: '/noon/town.jpg', name: 'High Noon',

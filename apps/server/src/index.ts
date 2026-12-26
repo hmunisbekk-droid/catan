@@ -40,6 +40,7 @@ import {
 } from './rooms';
 import { remote } from './store';
 import { attachMafia } from './mafia';
+import { attachSto } from './sto';
 
 
 const app = express();
@@ -141,6 +142,8 @@ app.post('/api/admin/rooms/:code/close', (req, res) => {
 
 // Mafia: its own rooms and events (see mafia.ts).
 attachMafia(app, io);
+// 101: its own rooms and events (see sto.ts).
+attachSto(app, io);
 
 // Static client in production.
 const here = dirname(fileURLToPath(import.meta.url));
