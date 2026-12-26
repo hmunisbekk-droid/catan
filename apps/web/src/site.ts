@@ -4,6 +4,7 @@ import { MODES } from '@hex/engine';
 import type { Dict } from './i18n';
 import { MAFIA_WORDS } from './mafia/words';
 import { STO_WORDS } from './sto/words';
+import { BAZAAR_WORDS } from './bazaar/words';
 
 export const BRAND = { name: 'Nastolki.uz' };
 
@@ -51,6 +52,17 @@ export const GAMES: GameInfo[] = [
     },
     path: '/101',
     rules: '/101/rules',
+  },
+  {
+    id: 'bazaar',
+    cover: '/bazaar/cover.svg',
+    name: 'Bazaar',
+    text: (t) => {
+      const w = BAZAAR_WORDS[t.langName === 'English' ? 'en' : t.langName === 'Русский' ? 'ru' : 'uz'];
+      return { blurb: w.blurb, facts: w.facts };
+    },
+    path: '/bazaar',
+    rules: '/bazaar/rules',
   },
   {
     id: 'high-noon', cover: '/noon/town.jpg', name: 'High Noon',

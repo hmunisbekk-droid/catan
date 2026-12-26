@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b25e"/><stop offset="0.6" stop-color="#e98a4b"/><stop offset="1" stop-color="#c4653a"/></linearGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c58a"/><stop offset="1" stop-color="#c99a5b"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <circle cx="300" cy="110" r="44" fill="#fff2c9" opacity="0.9"/>
+  <!-- a domed market hall -->
+  <path fill="#7a3f22" d="M40 260V190h40v-30q30-45 60 0v30h120v-30q30-45 60 0v30h40v70Z"/>
+  <path fill="#2f7f8f" d="M150 190q50-80 100 0Z"/>
+  <rect x="196" y="120" width="8" height="30" fill="#2f7f8f"/>
+  <g fill="#3a1d10"><path d="M95 260v-40q15-22 30 0v40Z"/><path d="M185 260v-48q15-24 30 0v48Z"/><path d="M275 260v-40q15-22 30 0v40Z"/></g>
+  <!-- awnings -->
+  <g><path fill="#c0392b" d="M30 262h110l-8 18H38Z"/><path fill="#f2c14e" d="M145 262h110l-8 18H153Z"/><path fill="#2e86c1" d="M260 262h110l-8 18H268Z"/></g>
+  <rect y="280" width="400" height="120" fill="url(#sand)"/>
+  <!-- a camel -->
+  <g fill="#6b3f1f" transform="translate(70 290)">
+    <path d="M10 40q10-38 40-30 12-22 28 0 14-6 18 8l14-18q10-4 12 6l-8 4-10 26q-4 14-20 14v40h-8V60h-30v30h-8V58Q12 58 10 40Z"/>
+  </g>
+  <g transform="translate(250 300)">
+    <circle cx="20" cy="20" r="18" fill="#f2c14e" stroke="#8a5a12" stroke-width="3"/><circle cx="52" cy="34" r="18" fill="#f2c14e" stroke="#8a5a12" stroke-width="3"/><circle cx="84" cy="22" r="18" fill="#f2c14e" stroke="#8a5a12" stroke-width="3"/>
+  </g>
+</svg>
